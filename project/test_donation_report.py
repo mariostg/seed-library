@@ -49,8 +49,15 @@ class DonationReportTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertContains(response, "Casey Gardener")
         self.assertContains(response, "casey@example.com")
-        self.assertContains(response, "4 Garden Street")
+        self.assertNotContains(response, "4 Garden Street")
         self.assertNotContains(response, "Pending Donor")
+
+    def test_empty_report_spans_visible_columns(self):
+        self.paid_donation.delete()
+
+        response = self.client.get(self.report_url)
+
+        self.assertContains(response, '<td colspan="4">')
 
     def test_csv_export_contains_requested_donor_fields(self):
         response = self.client.get(self.csv_url)
@@ -59,11 +66,12 @@ class DonationReportTests(TestCase):
         rows = list(csv.reader(io.StringIO(response.content.decode("utf-8"))))
         self.assertEqual(
             rows[0],
-            ["Full name", "Donation amount", "Address", "Email", "Donation date"],
+            ["Full name", "Donation amount", "Email", "Donation date"],
         )
         self.assertEqual(rows[1][0], "Casey Gardener")
         self.assertEqual(rows[1][1], "25.00")
-        self.assertEqual(rows[1][3], "casey@example.com")
+        self.assertEqual(rows[1][2], "casey@example.com")
+        self.assertEqual(rows[1][3], str(self.paid_donation.paid_at))
         self.assertEqual(len(rows), 2)
 
     def test_report_date_filter_is_passed_through_to_csv_link(self):

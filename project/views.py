@@ -5353,15 +5353,12 @@ def admin_donation_report_csv(request):
         'attachment; filename="donor-thank-you-report.csv"'
     )
     writer = csv.writer(response)
-    writer.writerow(
-        ["Full name", "Donation amount", "Address", "Email", "Donation date"]
-    )
+    writer.writerow(["Full name", "Donation amount", "Email", "Donation date"])
     for donation in donations:
         writer.writerow(
             [
                 donation.donor_name,
                 donation.amount,
-                donation.donor_address,
                 donation.donor_email,
                 donation.paid_at,
             ]
