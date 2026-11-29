@@ -422,10 +422,10 @@ def set_customer_in_session(request, customer):
         request: Django request object
         customer: Customer object or customer ID
     """
-    if isinstance(customer, int):
-        request.session["customer_id"] = customer
-    else:
-        request.session["customer_id"] = customer.id
+    customer_id = customer if isinstance(customer, int) else customer.id
+    if request.session.get("customer_id") != customer_id:
+        request.session.pop("previous_customer_ids", None)
+    request.session["customer_id"] = customer_id
     request.session.modified = True
 
 
@@ -662,6 +662,7 @@ def clear_session(request):
     """
     if "customer_id" in request.session:
         del request.session["customer_id"]
+    request.session.pop("previous_customer_ids", None)
     request.session.modified = True
 
 

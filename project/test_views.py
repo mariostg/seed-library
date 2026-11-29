@@ -14,6 +14,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import override
 
+from project import utils
 from project import views as project_views
 from project.models import (
     Customer,
@@ -150,6 +151,150 @@ class DonationViewsTest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "project/donations.html")
         mock_stripe.checkout.Session.create.assert_not_called()
+
+
+class ShoppingCartAddressTest(TestCase):
+    def setUp(self):
+        self.client = Client(headers={"host": "localhost"})
+        LibrarySetting.objects.create(is_shop_open=True, is_accepting_donations=True)
+        self.customer = Customer.objects.create(
+            first_name="Jane",
+            last_name="Doe",
+            address="1 Old Street",
+            city="Ottawa",
+            province="ON",
+            postal_code="K1A 0A1",
+            staying_in_touch=True,
+            accept_substitutes=True,
+        )
+        self.plant = PlantProfile.objects.create(latin_name="Testus addressus")
+        self.cart_item = ShoppingCart.objects.create(
+            customer=self.customer, plant_profile=self.plant, quantity=2
+        )
+        session = self.client.session
+        session["customer_id"] = self.customer.pk
+        session.save()
+        with override("en"):
+            self.cart_url = reverse("shopping-cart")
+            self.checkout_url = reverse("checkout")
+        self.address = {
+            "action": "update_address",
+            "address": "25 New Street, Unit 4",
+            "city": "Toronto",
+            "province": "Ontario",
+            "postal_code": "M5V 1A1",
+        }
+
+    def test_cart_displays_complete_address_and_checkout_links_to_editor(self):
+        cart = self.client.get(self.cart_url)
+        for value in ("1 Old Street", "Ottawa", "ON", "K1A 0A1"):
+            self.assertContains(cart, value)
+        self.assertContains(cart, 'name="address"')
+        checkout = self.client.get(self.checkout_url)
+        self.assertContains(
+            checkout, f"{self.cart_url}?edit_address=1#shipping-address"
+        )
+        self.assertContains(
+            self.client.get(self.cart_url, {"edit_address": "1"}),
+            'class="cart-address" open',
+        )
+
+    def test_correct_address_and_use_it_at_checkout(self):
+        response = self.client.post(self.cart_url, self.address)
+        self.assertRedirects(response, self.cart_url)
+        self.customer.refresh_from_db()
+        self.assertEqual(self.customer.address, "25 New Street, Unit 4")
+        self.assertEqual(self.customer.city, "Toronto")
+        self.assertEqual(self.customer.province, "Ontario")
+        self.assertEqual(self.customer.postal_code, "M5V 1A1")
+        self.assertEqual(self.client.session["customer_id"], self.customer.pk)
+        checkout = self.client.get(self.checkout_url)
+        self.assertContains(checkout, "25 New Street, Unit 4")
+        self.assertContains(checkout, "M5V 1A1")
+        self.client.post(self.checkout_url, {"donation_amount": "0"})
+        self.assertEqual(Order.objects.get(customer=self.customer).status, "processing")
+
+    def test_invalid_address_does_not_save_or_change_cart(self):
+        response = self.client.post(self.cart_url, {**self.address, "city": ""})
+        self.assertEqual(response.status_code, 200)
+        self.assertFormError(
+            response.context["address_form"], "city", "This field is required."
+        )
+        self.customer.refresh_from_db()
+        self.assertEqual(self.customer.address, "1 Old Street")
+        self.assertEqual(self.cart_item.customer_id, self.customer.pk)
+        self.assertEqual(self.client.session["customer_id"], self.customer.pk)
+
+    def test_previous_orders_keep_their_address_and_cart_moves_to_new_customer(self):
+        old_order = Order.objects.create(customer=self.customer)
+        response = self.client.post(self.cart_url, self.address)
+        self.assertRedirects(response, self.cart_url)
+        self.customer.refresh_from_db()
+        old_order.refresh_from_db()
+        self.cart_item.refresh_from_db()
+        new_customer = self.cart_item.customer
+        self.assertNotEqual(new_customer.pk, self.customer.pk)
+        self.assertEqual(self.client.session["customer_id"], new_customer.pk)
+        self.assertEqual(old_order.customer.address, "1 Old Street")
+        self.assertEqual(new_customer.address, "25 New Street, Unit 4")
+        self.assertEqual(new_customer.application_id, self.customer.application_id)
+        self.assertTrue(new_customer.staying_in_touch)
+        self.assertTrue(new_customer.accept_substitutes)
+        self.assertEqual(self.cart_item.quantity, 2)
+        self.client.post(self.checkout_url, {"donation_amount": "0"})
+        self.assertTrue(Order.objects.filter(customer=new_customer).exists())
+        old_order.refresh_from_db()
+        self.assertEqual(old_order.customer.address, "1 Old Street")
+        with override("en"):
+            history_url = reverse("order-history")
+            confirmation_url = reverse("order-confirmation", args=[old_order.pk])
+        history = self.client.get(history_url)
+        self.assertEqual(len(history.context["orders"]), 2)
+        self.assertEqual(self.client.get(confirmation_url).status_code, 200)
+
+        another_customer = Customer.objects.create(
+            first_name="Other",
+            last_name="Customer",
+            address="99 Other Street",
+            city="Ottawa",
+            province="ON",
+            postal_code="K1A 0A1",
+        )
+        session = self.client.session
+        request = SimpleNamespace(session=session)
+        utils.set_customer_in_session(request, another_customer)
+        session.save()
+        self.assertEqual(self.client.get(confirmation_url).status_code, 302)
+        self.assertEqual(len(self.client.get(history_url).context["orders"]), 0)
+
+    def test_saving_unchanged_address_does_not_duplicate_customer(self):
+        Order.objects.create(customer=self.customer)
+        original_address = {
+            "action": "update_address",
+            "address": self.customer.address,
+            "city": self.customer.city,
+            "province": self.customer.province,
+            "postal_code": self.customer.postal_code,
+        }
+        self.assertRedirects(
+            self.client.post(self.cart_url, original_address), self.cart_url
+        )
+        self.assertEqual(self.client.session["customer_id"], self.customer.pk)
+        self.assertEqual(Customer.objects.count(), 1)
+
+    def test_address_editor_is_translated_in_french(self):
+        with override("fr"):
+            cart_url = reverse("shopping-cart")
+        response = self.client.get(cart_url)
+        self.assertContains(response, "Modifier l'adresse de livraison")
+        self.assertContains(response, "Code postal")
+
+    def test_address_cannot_be_updated_without_customer_session(self):
+        self.client.session.flush()
+        response = self.client.post(self.cart_url, self.address)
+        self.assertRedirects(response, reverse("create-customer"))
+        self.customer.refresh_from_db()
+        self.assertEqual(self.customer.address, "1 Old Street")
 
 
 class SeedOrderDonationCheckoutTest(TestCase):

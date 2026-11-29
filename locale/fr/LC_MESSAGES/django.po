@@ -5460,6 +5460,34 @@ msgstr "Toutes les utilisations"
 msgid "Invalid order seed application."
 msgstr "L'utilisation des semences sélectionnée n'est pas valide."
 
+#: project/forms.py
+msgid "Street Address"
+msgstr "Adresse municipale"
+
+#: project/forms.py
+msgid "City"
+msgstr "Ville"
+
+#: project/forms.py
+msgid "Province"
+msgstr "Province"
+
+#: project/forms.py
+msgid "Postal Code"
+msgstr "Code postal"
+
+#: project/templates/project/shopping-cart.html project/templates/project/checkout.html
+msgid "Edit shipping address"
+msgstr "Modifier l'adresse de livraison"
+
+#: project/templates/project/shopping-cart.html
+msgid "Save address"
+msgstr "Enregistrer l'adresse"
+
+#: project/views.py
+msgid "Your shipping address has been updated."
+msgstr "Votre adresse de livraison a été mise à jour."
+
 #: project/templates/project/admin/admin-order-list-generated-pdfs.html
 #, python-format
 msgid "Generated PDFs older than %(days)s day are deleted when a new PDF is generated. Download a copy to your computer if you need to keep it."

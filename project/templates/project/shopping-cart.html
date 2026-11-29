@@ -9,10 +9,8 @@
       <div class="cart-header">
         <h1>{% trans "Shopping cart" %}</h1>
         <p class="cart-customer-info">
-          {% trans "Customer:" %} <strong>{{ customer.first_name }} {{ customer.last_name }} ({{ customer.safe_email }})
-            {{ customer.mailing_address }}
-            {{ customer.city }}, {{ customer.province }} {{ customer.postal_code }}
-          </strong>
+          {% trans "Customer:" %} <strong>{{ customer.first_name }} {{ customer.last_name }} ({{ customer.safe_email }})</strong><br>
+          <strong>{{ customer.address }}<br>{{ customer.city }}, {{ customer.province }} {{ customer.postal_code }}</strong>
         </p>
       </div>
 
@@ -25,6 +23,23 @@
           {% endfor %}
         </div>
       {% endif %}
+
+      <details id="shipping-address" class="cart-address" {% if address_form.errors or edit_address %}open{% endif %}>
+        <summary>{% trans "Edit shipping address" %}</summary>
+        <form method="post">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="update_address">
+          {{ address_form.non_field_errors }}
+          {% for field in address_form %}
+            <div class="address-field">
+              {{ field.label_tag }}
+              {{ field }}
+              {{ field.errors }}
+            </div>
+          {% endfor %}
+          <button type="submit" class="btn btn-primary">{% trans "Save address" %}</button>
+        </form>
+      </details>
 
       {% if cart_items %}
         <div class="cart-items-container">
@@ -127,6 +142,30 @@
     .cart-customer-info {
       color: #666;
       margin: 0;
+    }
+
+    .cart-address {
+      margin-bottom: 2rem;
+    }
+
+    .cart-address summary {
+      cursor: pointer;
+      font-weight: 600;
+    }
+
+    .address-field {
+      margin: 1rem 0;
+    }
+
+    .address-field label {
+      display: block;
+      font-weight: 600;
+    }
+
+    .address-field input {
+      width: 100%;
+      max-width: 32rem;
+      padding: 0.5rem;
     }
 
     .alerts-container {

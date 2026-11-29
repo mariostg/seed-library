@@ -760,6 +760,24 @@ class AdminPlantNarrativeTypeForm(forms.ModelForm):
         super().__init__(*args, **kwargs)
 
 
+class CustomerAddressForm(forms.ModelForm):
+    class Meta:
+        model = models.Customer
+        fields = ["address", "city", "province", "postal_code"]
+        labels = {
+            "address": _("Street Address"),
+            "city": _("City"),
+            "province": _("Province"),
+            "postal_code": _("Postal Code"),
+        }
+        widgets = {
+            "address": forms.TextInput(attrs={"autocomplete": "street-address"}),
+            "city": forms.TextInput(attrs={"autocomplete": "address-level2"}),
+            "province": forms.TextInput(attrs={"autocomplete": "address-level1"}),
+            "postal_code": forms.TextInput(attrs={"autocomplete": "postal-code"}),
+        }
+
+
 class CustomerForm(forms.ModelForm):
     """
     Form for creating a customer profile.

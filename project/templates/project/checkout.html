@@ -39,6 +39,7 @@
               <strong>{% trans "Address:" %}</strong>
               <span>{{ customer.address }}, {{ customer.city }} {{ customer.province }}<br> {{ customer.postal_code }}</span>
             </div>
+            <a href="{% url 'shopping-cart' %}?edit_address=1#shipping-address">{% trans "Edit shipping address" %}</a>
             <div class="info-item">
               <strong>{% trans "Order Application:" %}</strong>
               <span>{% if customer.application %}{{ customer.application }}{% else %}{% trans "N/A" %}{% endif %}</span>

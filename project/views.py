@@ -4113,11 +4113,46 @@ def shopping_cart(request):
     if not customer:
         return redirect("create-customer")
 
+    address_form = forms.CustomerAddressForm(instance=customer)
+    if request.method == "POST" and request.POST.get("action") == "update_address":
+        address_form = forms.CustomerAddressForm(request.POST, instance=customer)
+        if address_form.is_valid():
+            previous_customer_ids = request.session.get("previous_customer_ids", [])
+            original_customer_id = customer.id
+            with transaction.atomic():
+                if address_form.has_changed() and customer.orders.exists():
+                    customer = models.Customer.objects.create(
+                        first_name=customer.first_name,
+                        last_name=customer.last_name,
+                        email_encrypted=customer.email_encrypted,
+                        email_hash=customer.email_hash,
+                        application=customer.application,
+                        staying_in_touch=customer.staying_in_touch,
+                        accept_substitutes=customer.accept_substitutes,
+                        **address_form.cleaned_data,
+                    )
+                    models.ShoppingCart.objects.filter(
+                        customer_id=request.session["customer_id"]
+                    ).update(customer=customer)
+                else:
+                    customer = address_form.save()
+            utils.set_customer_in_session(request, customer)
+            if customer.id != original_customer_id:
+                request.session["previous_customer_ids"] = [
+                    *previous_customer_ids,
+                    original_customer_id,
+                ]
+            messages.success(request, _("Your shipping address has been updated."))
+            return redirect("shopping-cart")
+        customer.refresh_from_db()
+
     cart_items = utils.get_cart_items(request)
     item_count = utils.get_cart_total(request)
 
     context = {
         "customer": customer,
+        "address_form": address_form,
+        "edit_address": request.GET.get("edit_address") == "1",
         "cart_items": cart_items,
         "item_count": item_count,
     }
@@ -4838,7 +4873,12 @@ def order_confirmation(request, pk):
 
     # Verify customer match (security check)
     customer = utils.get_or_create_customer_from_session(request)
-    if customer and customer.id != order.customer.id:
+    customer_ids = (
+        [customer.id, *request.session.get("previous_customer_ids", [])]
+        if customer
+        else []
+    )
+    if customer and order.customer_id not in customer_ids:
         messages.error(request, _("You do not have permission to view this order."))
         return redirect("shopping-cart")
 
@@ -5757,7 +5797,10 @@ def order_history(request):
     if not customer:
         return redirect("create-customer")
 
-    orders = models.Order.objects.filter(customer=customer).prefetch_related("items")
+    customer_ids = [customer.id, *request.session.get("previous_customer_ids", [])]
+    orders = models.Order.objects.filter(customer_id__in=customer_ids).prefetch_related(
+        "items"
+    )
 
     # Pagination
     paginator = Paginator(orders, 10)
