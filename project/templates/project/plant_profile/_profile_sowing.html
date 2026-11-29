@@ -13,6 +13,8 @@
     <li>{% trans "Stratification duration:" %}
       {% if plant.double_dormancy %}
         2 {% trans "years" %}
+      {% elif plant.stratification_duration and plant.stratification_duration.stratification_duration == 0 %}
+        {% trans "Not required" %}
       {% elif plant.stratification_duration %}
         {{ plant.stratification_duration }}</li>
       {% else %}
