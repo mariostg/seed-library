@@ -5515,7 +5515,7 @@ def _build_order_scan_import_preview(raw_payload: str, source_filename: str):
         status = statuses_by_id.get(order_id)
         if status is None:
             missing_order_ids.append(order_id)
-        elif status == "pending":
+        elif status == "processing":
             closable_order_ids.append(order_id)
         elif status in ("completed", "shipped"):
             already_closed_order_ids.append(order_id)
@@ -5555,7 +5555,7 @@ def admin_order_barcode_scan_page(request):
 
 @group_required("Shop Manager")
 def admin_order_scan_import_page(request):
-    """Import scanner-exported values, preview effects, and bulk-close pending orders."""
+    """Import scanner-exported values, preview effects, and bulk-close processing orders."""
     form = forms.AdminOrderScanImportForm()
     preview = None
     signed_preview_payload = ""
@@ -5575,13 +5575,13 @@ def admin_order_scan_import_page(request):
                 return redirect("admin-order-scan-import-page")
 
             closable_order_ids = preview.get("closable_order_ids", [])
-            pending_order_ids = list(
+            processing_order_ids = list(
                 models.Order.objects.filter(
                     id__in=closable_order_ids,
-                    status="pending",
+                    status="processing",
                 ).values_list("id", flat=True)
             )
-            models.Order.objects.filter(id__in=pending_order_ids).update(
+            models.Order.objects.filter(id__in=processing_order_ids).update(
                 status="completed"
             )
 
@@ -5590,7 +5590,7 @@ def admin_order_scan_import_page(request):
                 source_filename=preview.get("source_filename", ""),
                 raw_payload=preview.get("raw_payload", ""),
                 parsed_order_ids=preview.get("parsed_order_ids", []),
-                closed_order_ids=pending_order_ids,
+                closed_order_ids=processing_order_ids,
                 already_closed_order_ids=preview.get("already_closed_order_ids", []),
                 skipped_order_ids=preview.get("skipped_order_ids", []),
                 missing_order_ids=preview.get("missing_order_ids", []),
@@ -5599,8 +5599,8 @@ def admin_order_scan_import_page(request):
 
             messages.success(
                 request,
-                _("Closed %(count)d pending orders from scanner import.")
-                % {"count": len(pending_order_ids)},
+                _("Closed %(count)d processing orders from scanner import.")
+                % {"count": len(processing_order_ids)},
             )
             return redirect("admin-order-management-page")
 

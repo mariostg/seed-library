@@ -70,9 +70,9 @@
         <p>{% blocktrans with total=preview.parsed_order_ids|length %}Parsed {{ total }} unique order IDs.{% endblocktrans %}</p>
 
         <ul>
-          <li>{% blocktrans with c=preview.closable_order_ids|length %}Closable pending orders: {{ c }}{% endblocktrans %}</li>
+          <li>{% blocktrans with c=preview.closable_order_ids|length %}Closable processing orders: {{ c }}{% endblocktrans %}</li>
           <li>{% blocktrans with c=preview.already_closed_order_ids|length %}Already completed: {{ c }}{% endblocktrans %}</li>
-          <li>{% blocktrans with c=preview.skipped_order_ids|length %}Skipped (not pending): {{ c }}{% endblocktrans %}</li>
+          <li>{% blocktrans with c=preview.skipped_order_ids|length %}Skipped (not processing): {{ c }}{% endblocktrans %}</li>
           <li>{% blocktrans with c=preview.missing_order_ids|length %}Missing orders: {{ c }}{% endblocktrans %}</li>
           <li>{% blocktrans with c=preview.invalid_entries|length %}Invalid entries: {{ c }}{% endblocktrans %}</li>
         </ul>
@@ -81,7 +81,7 @@
           {% csrf_token %}
           <input type="hidden" name="action" value="confirm">
           <input type="hidden" name="preview_payload" value="{{ preview_payload }}">
-          <button type="submit">{% trans "Confirm Close Pending Orders" %}</button>
+          <button type="submit">{% trans "Confirm Close Processing Orders" %}</button>
         </form>
       </article>
     {% endif %}

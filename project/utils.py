@@ -618,7 +618,7 @@ def create_order_from_cart(request, donation_amount=0, customer_note=""):
             customer=customer,
             donation_amount=0,
             customer_note=customer_note,
-            status="pending",
+            status="processing",
         )
 
         # Create OrderItems from cart items (seeds are free)
@@ -927,7 +927,7 @@ def get_order_statistics():
         .values("year")
         .annotate(
             total_orders=Count("id"),
-            pending_orders=Count("id", filter=Q(status="pending")),
+            processing_orders=Count("id", filter=Q(status="processing")),
             completed_orders=Count("id", filter=Q(status="completed")),
             shipped_orders=Count("id", filter=Q(status="shipped")),
             cancelled_orders=Count("id", filter=Q(status="cancelled")),

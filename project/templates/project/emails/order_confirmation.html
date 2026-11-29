@@ -133,7 +133,7 @@
         border-radius: 4px;
         margin-top: 10px;
       }
-      .status-pending {
+      .status-processing {
         background-color: #fff3cd;
         color: #856404;
         padding: 4px 8px;
@@ -165,7 +165,7 @@
           </div>
           <div class="info-item">
             <div class="info-label">{% trans "Status" %}</div>
-            <div class="info-value"><span class="status-pending">{{ order.get_status_display }}</span></div>
+            <div class="info-value"><span class="status-processing">{{ order.get_status_display }}</span></div>
           </div>
         </div>
       </div>

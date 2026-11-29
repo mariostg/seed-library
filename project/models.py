@@ -2026,7 +2026,7 @@ class Order(models.Model):
     Attributes:
         customer (ForeignKey): Reference to the Customer who placed the order.
         order_date (DateTimeField): Timestamp when the order was created.
-        status (CharField): Current status of the order (pending, completed, cancelled, etc.).
+        status (CharField): Current status of the order (processing, completed, cancelled, etc.).
         donation_amount (DecimalField): Optional donation amount made with the order.
         notes (TextField): Optional notes about the order.
 
@@ -2035,7 +2035,7 @@ class Order(models.Model):
     """
 
     ORDER_STATUS_CHOICES = [
-        ("pending", _("Pending")),
+        ("processing", _("Processing")),
         ("completed", _("Completed")),
         ("shipped", _("Shipped")),
         ("cancelled", _("Cancelled")),
@@ -2051,7 +2051,7 @@ class Order(models.Model):
     status = models.CharField(
         max_length=20,
         choices=ORDER_STATUS_CHOICES,
-        default="pending",
+        default="processing",
         verbose_name=_("Status"),
     )
     donation_amount = models.DecimalField(

@@ -350,23 +350,23 @@ class AdminOrderManagementFilterTest(TestCase):
             application=self.application,
         )
 
-        self.order_pending = Order.objects.create(
+        self.order_processing = Order.objects.create(
             customer=self.customer_one,
-            status="pending",
+            status="processing",
         )
         self.order_completed = Order.objects.create(
             customer=self.customer_two,
             status="completed",
         )
 
-        Order.objects.filter(pk=self.order_pending.pk).update(
+        Order.objects.filter(pk=self.order_processing.pk).update(
             order_date=timezone.make_aware(datetime(2025, 6, 1, 12, 0, 0))
         )
         Order.objects.filter(pk=self.order_completed.pk).update(
             order_date=timezone.make_aware(datetime(2024, 6, 1, 12, 0, 0))
         )
 
-        self.order_pending.refresh_from_db()
+        self.order_processing.refresh_from_db()
         self.order_completed.refresh_from_db()
 
     def test_order_management_renders_filter_form(self):
@@ -401,7 +401,7 @@ class AdminOrderManagementFilterTest(TestCase):
         self.assertEqual(response.status_code, 200)
         orders = list(response.context["page_obj"].object_list)
         self.assertEqual(len(orders), 1)
-        self.assertEqual(orders[0].id, self.order_pending.id)
+        self.assertEqual(orders[0].id, self.order_processing.id)
 
     def test_filter_by_customer_name(self):
         with override("en"):
@@ -605,11 +605,21 @@ class AdminOrderScanImportWorkflowTest(TestCase):
         self.assertEqual(order_ids, [101, 202])
         self.assertEqual(invalid_entries, ["invalid-value"])
 
+    @patch("project.views.models.Order.objects.filter")
+    def test_processing_orders_are_closable_in_scan_preview(self, mock_filter):
+        order_qs = MagicMock()
+        order_qs.values.return_value = [{"id": 101, "status": "processing"}]
+        mock_filter.return_value = order_qs
+
+        preview = project_views._build_order_scan_import_preview("101", "scan.txt")
+
+        self.assertEqual(preview["closable_order_ids"], [101])
+
     @patch("project.views.messages.success")
     @patch("project.views.signing.loads")
     @patch("project.views.models.OrderScanImportAudit.objects.create")
     @patch("project.views.models.Order.objects.filter")
-    def test_confirm_import_closes_pending_orders_and_writes_audit(
+    def test_confirm_import_closes_processing_orders_and_writes_audit(
         self,
         mock_filter,
         mock_create_audit,
@@ -628,10 +638,10 @@ class AdminOrderScanImportWorkflowTest(TestCase):
         }
         mock_signing_loads.return_value = preview_payload
 
-        pending_qs = MagicMock()
-        pending_qs.values_list.return_value = [101, 102]
+        processing_qs = MagicMock()
+        processing_qs.values_list.return_value = [101, 102]
         update_qs = MagicMock()
-        mock_filter.side_effect = [pending_qs, update_qs]
+        mock_filter.side_effect = [processing_qs, update_qs]
 
         request = self._build_post_request(
             reverse("admin-order-scan-import-page"),
@@ -646,7 +656,7 @@ class AdminOrderScanImportWorkflowTest(TestCase):
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(response.url, expected_redirect)
-        mock_filter.assert_any_call(id__in=[101, 102], status="pending")
+        mock_filter.assert_any_call(id__in=[101, 102], status="processing")
         mock_filter.assert_any_call(id__in=[101, 102])
         update_qs.update.assert_called_once_with(status="completed")
         mock_create_audit.assert_called_once_with(

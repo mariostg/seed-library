@@ -32,7 +32,7 @@
           </a>
         </li>
         <li>
-          <a class="tooltip info" href="{% url 'admin-order-filtered-to-pdf' %}?status=pending">{% trans "PDF Pending orders" %} <span class="tooltiptext">{% trans "Generate a PDF of the pending orders.  These orders should then be printed for processing." %}</span></a>
+          <a class="tooltip info" href="{% url 'admin-order-filtered-to-pdf' %}?status=processing">{% trans "PDF Processing orders" %} <span class="tooltiptext">{% trans "Generate a PDF of the processing orders. These orders should then be printed for processing." %}</span></a>
         </li>
         <li>
           <a class="tooltip info" href="{% url 'admin-order-list-generated-pdfs' %}">{% trans "Generated PDFs" %} <span class="tooltiptext">{% trans "View all generated PDFs of orders." %}</span></a>

@@ -187,7 +187,7 @@ class DeleteDebugOrdersCommandTest(TestCase):
         )
         real_order = Order.objects.create(
             customer=real_customer,
-            status="pending",
+            status="processing",
             customer_note="Real order - keep me",
         )
         OrderItem.objects.create(

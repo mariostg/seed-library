@@ -71,7 +71,7 @@ class OrderShippingTests(TestCase):
 
     @patch("project.views.send_order_shipped_task.delay")
     def test_other_statuses_are_not_shipped(self, delay):
-        for status in ("pending", "cancelled", "shipped"):
+        for status in ("processing", "cancelled", "shipped"):
             with self.subTest(status=status):
                 Order.objects.filter(pk=self.order.pk).update(status=status)
                 self.client.post(self.url)
@@ -126,7 +126,7 @@ class OrderShippingTests(TestCase):
         self.assertEqual(self.order.status, "completed")
 
     def test_management_page_has_post_form_only_for_completed_orders(self):
-        other = Order.objects.create(customer=self.customer, status="pending")
+        other = Order.objects.create(customer=self.customer, status="processing")
         response = self.client.get(self.management_url)
         self.assertContains(response, f'action="{self.url}"')
         self.assertNotContains(
