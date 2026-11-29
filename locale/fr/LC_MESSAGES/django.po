@@ -5488,6 +5488,30 @@ msgstr "Enregistrer l'adresse"
 msgid "Your shipping address has been updated."
 msgstr "Votre adresse de livraison a été mise à jour."
 
+#: project/templates/project/filters/_filter_order.html
+msgid "Order number"
+msgstr "Numéro de commande"
+
+#: project/templates/project/filters/_filter_order.html
+msgid "Enter order numbers separated by commas, ranges with a hyphen, or both (for example: 1234,5678-5680)."
+msgstr "Saisissez des numéros de commande séparés par des virgules, des plages avec un trait d'union, ou les deux (par exemple : 1234,5678-5680)."
+
+#: project/filters.py
+msgid "Enter at most 100 order numbers or ranges."
+msgstr "Saisissez au plus 100 numéros de commande ou plages."
+
+#: project/filters.py
+msgid "Enter order numbers separated by commas or ranges such as 3456-3480."
+msgstr "Saisissez des numéros de commande séparés par des virgules ou des plages comme 3456-3480."
+
+#: project/filters.py
+msgid "Order numbers are too large."
+msgstr "Les numéros de commande sont trop grands."
+
+#: project/filters.py
+msgid "Order numbers must be positive and ranges must be in ascending order."
+msgstr "Les numéros de commande doivent être positifs et les plages doivent être en ordre croissant."
+
 #: project/templates/project/admin/admin-order-list-generated-pdfs.html
 #, python-format
 msgid "Generated PDFs older than %(days)s day are deleted when a new PDF is generated. Download a copy to your computer if you need to keep it."

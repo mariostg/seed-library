@@ -5279,7 +5279,11 @@ def admin_order_management_page(request):
         order_filter.validate_order_seed_application()
     except ValueError:
         return HttpResponseBadRequest(_("Invalid order seed application."))
-    filtered_orders = order_filter.qs
+    filtered_orders = (
+        order_filter.qs.none()
+        if "order_id" in order_filter.form.errors
+        else order_filter.qs
+    )
 
     order_count = filtered_orders.count()
     order_status_choices = models.Order.ORDER_STATUS_CHOICES
@@ -5393,6 +5397,10 @@ def admin_order_filtered_to_pdf(request):
         order_filter.validate_order_seed_application()
     except ValueError:
         return HttpResponseBadRequest(_("Invalid order seed application."))
+    try:
+        order_filter.validate_order_number()
+    except ValueError:
+        return HttpResponseBadRequest(order_filter.form.errors["order_id"][0])
     task = generate_filtered_orders_pdf_task.delay(
         filter_params=request.GET.dict(),
         generated_by_user_id=request.user.id,

@@ -106,6 +106,7 @@ def _build_filtered_orders_queryset(filter_params):
 
     order_filter = OrderFilter(filter_params, queryset=orders)
     order_filter.validate_order_seed_application()
+    order_filter.validate_order_number()
     return order_filter.qs
 
 

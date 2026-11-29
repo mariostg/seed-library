@@ -11,9 +11,15 @@
         <input
           id="id_order_id"
           name="order_id"
-          type="number"
+          type="text"
           value="{{ request.GET.order_id|default:'' }}"
+          aria-describedby="order-id-help{% if order_filter.form.order_id.errors %} order-id-errors{% endif %}"
+          {% if order_filter.form.order_id.errors %}aria-invalid="true"{% endif %}
         >
+        <small id="order-id-help">{% trans "Enter order numbers separated by commas, <br> ranges with a hyphen,<br> or both (for example: 1234,5678-5680)." %}</small>
+        {% if order_filter.form.order_id.errors %}
+          <div id="order-id-errors" role="alert">{{ order_filter.form.order_id.errors }}</div>
+        {% endif %}
       </div>
     </fieldset>
     <fieldset>

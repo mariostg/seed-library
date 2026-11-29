@@ -1,7 +1,11 @@
+import re
 from unicodedata import normalize
 
 import django_filters
+from django import forms
+from django.core.exceptions import ValidationError
 from django.db.models import Q
+from django.utils.translation import gettext_lazy as _
 
 from project import models, utils
 
@@ -513,13 +517,57 @@ class PlantProfileFilter(django_filters.FilterSet):
         ]
 
 
+class OrderNumberField(forms.CharField):
+    def clean(self, value):
+        value = super().clean(value)
+        if not value:
+            return []
+
+        parts = value.split(",")
+        if len(parts) > 100:
+            raise ValidationError(_("Enter at most 100 order numbers or ranges."))
+
+        ranges = []
+        for part in parts:
+            match = re.fullmatch(r"\s*([0-9]+)\s*(?:-\s*([0-9]+)\s*)?", part)
+            if not match:
+                raise ValidationError(
+                    _(
+                        "Enter order numbers separated by commas or ranges such as 3456-3480."
+                    )
+                )
+            numbers = [
+                number.lstrip("0") or "0"
+                for number in match.groups()
+                if number is not None
+            ]
+            if any(
+                len(number) > 19 or int(number) > 9223372036854775807
+                for number in numbers
+            ):
+                raise ValidationError(_("Order numbers are too large."))
+            start = int(numbers[0])
+            end = int(numbers[-1])
+            if start < 1 or end < start:
+                raise ValidationError(
+                    _(
+                        "Order numbers must be positive and ranges must be in ascending order."
+                    )
+                )
+            ranges.append((start, end))
+        return ranges
+
+
+class OrderNumberFilter(django_filters.Filter):
+    field_class = OrderNumberField
+
+
 class OrderFilter(django_filters.FilterSet):
     """Filters used on order management page"""
 
-    # filter of order id
-    order_id = django_filters.NumberFilter(
-        field_name="id",
-        lookup_expr="exact",
+    order_id = OrderNumberFilter(
+        method="filter_order_id",
+        max_length=2000,
     )
 
     status = django_filters.CharFilter(
@@ -551,6 +599,18 @@ class OrderFilter(django_filters.FilterSet):
     def validate_order_seed_application(self):
         if "order_seed_application" in self.form.errors:
             raise ValueError("Invalid order seed application filter")
+
+    def validate_order_number(self):
+        if "order_id" in self.form.errors:
+            raise ValueError("Invalid order number filter")
+
+    def filter_order_id(self, queryset, name, value):
+        single_ids = [start for start, end in value if start == end]
+        query = Q(id__in=single_ids)
+        for start, end in value:
+            if start != end:
+                query |= Q(id__range=(start, end))
+        return queryset.filter(query)
 
     # filter for an order date range, using the order_date field
     order_date_after = django_filters.DateFilter(

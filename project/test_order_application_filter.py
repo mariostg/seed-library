@@ -114,3 +114,110 @@ class OrderApplicationFilterTests(TestCase):
             ),
             [self.garden_order],
         )
+
+
+class OrderNumberFilterTests(TestCase):
+    def setUp(self):
+        manager = ProjectUser.objects.create_user(username="order-number-manager")
+        group, _ = Group.objects.get_or_create(name="Shop Manager")
+        manager.groups.add(group)
+        self.client.force_login(manager)
+        customer = Customer.objects.create(
+            first_name="Order",
+            last_name="Customer",
+            address="1 Main St",
+            city="Ottawa",
+            province="ON",
+            postal_code="A1A 1A1",
+        )
+        self.orders = [
+            Order.objects.create(pk=number, customer=customer, status="processing")
+            for number in range(101, 106)
+        ]
+        self.orders[2].status = "completed"
+        self.orders[2].save(update_fields=["status"])
+        with override("en"):
+            self.url = reverse("admin-order-management-page")
+            self.pdf_url = reverse("admin-order-filtered-to-pdf")
+
+    def test_exact_list_range_and_mixed_filters(self):
+        cases = [
+            ("102", [102]),
+            ("101, 105", [101, 105]),
+            ("102 - 104", [102, 103, 104]),
+            ("101, 103-104", [101, 103, 104]),
+            ("00101,101", [101]),
+        ]
+        for expression, expected in cases:
+            with self.subTest(expression=expression):
+                params = {"order_id": expression}
+                response = self.client.get(self.url, params)
+                self.assertEqual(response.status_code, 200)
+                self.assertCountEqual(
+                    [order.pk for order in response.context["page_obj"]], expected
+                )
+                self.assertCountEqual(
+                    _build_filtered_orders_queryset(params).values_list(
+                        "pk", flat=True
+                    ),
+                    expected,
+                )
+                self.assertContains(response, f'value="{expression}"')
+
+    def test_order_filter_combines_with_status(self):
+        response = self.client.get(
+            self.url, {"order_id": "101-105", "status": "completed"}
+        )
+        self.assertEqual([order.pk for order in response.context["page_obj"]], [103])
+
+    @patch("project.views.generate_filtered_orders_pdf_task.delay")
+    def test_pdf_receives_order_expression(self, delay):
+        delay.return_value.id = "order-number-filter"
+        params = {"order_id": "101,103-104", "status": "processing"}
+        response = self.client.get(self.url, params)
+        self.assertContains(response, "order_id=101%2C103-104")
+        self.assertEqual(self.client.get(self.pdf_url, params).status_code, 302)
+        self.assertEqual(delay.call_args.kwargs["filter_params"], params)
+        self.assertCountEqual(
+            _build_filtered_orders_queryset(params).values_list("pk", flat=True),
+            [101, 104],
+        )
+
+    @patch("project.views.generate_filtered_orders_pdf_task.delay")
+    def test_invalid_expression_does_not_display_or_export_unfiltered_orders(
+        self, delay
+    ):
+        expressions = [
+            "105-101",
+            "101,",
+            "101--103",
+            "one",
+            "0",
+            "-1",
+            "9223372036854775808",
+            ",".join(["101"] * 101),
+            "1" * 2001,
+        ]
+        for expression in expressions:
+            with self.subTest(expression=expression):
+                params = {"order_id": expression}
+                response = self.client.get(self.url, params)
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(
+                    response.context["order_filter"].form.has_error("order_id")
+                )
+                self.assertEqual(list(response.context["page_obj"]), [])
+                self.assertContains(response, 'aria-invalid="true"')
+                self.assertNotContains(response, "PDF Filtered orders")
+                self.assertEqual(self.client.get(self.pdf_url, params).status_code, 400)
+                with self.assertRaisesRegex(ValueError, "Invalid order number filter"):
+                    _build_filtered_orders_queryset(params)
+        delay.assert_not_called()
+
+    def test_french_filter_instructions_and_errors(self):
+        with override("fr"):
+            url = reverse("admin-order-management-page")
+        response = self.client.get(url, {"order_id": "bad"})
+        self.assertContains(response, "Numéro de commande")
+        self.assertContains(response, "séparés par des virgules")
+        self.assertContains(response, 'aria-invalid="true"')
