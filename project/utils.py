@@ -715,10 +715,11 @@ def order_to_pdf(
         )
 
         # Order Date & pdf generation date
-        pdf_generation_date = datetime.now().strftime("%Y-%m-%d")
+        order_date = timezone.localtime(order.order_date).date()
+        pdf_generation_date = timezone.localdate()
         target_elements.append(
             Paragraph(
-                f"<br/><b>Order Date:</b> {order.order_date.strftime('%Y-%m-%d')}, <b>PDF Generated:</b> {pdf_generation_date} by {generated_by if generated_by else 'N/A'} ",
+                f"<br/><b>Order Date:</b> {order_date}, <b>PDF Generated:</b> {pdf_generation_date} by {generated_by if generated_by else 'N/A'} ",
                 target_styles["Normal"],
             )
         )

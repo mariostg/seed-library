@@ -1,10 +1,11 @@
 from unittest.mock import patch
 
 from django.contrib.auth.models import Group
-from django.test import TestCase
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import override
+from reportlab.platypus import Paragraph
 
 from project import utils
 from project.models import Customer, Order, OrderSeedApplication, ProjectUser
@@ -195,6 +196,29 @@ class OrderNumberFilterTests(TestCase):
             [call.args[0].pk for call in render.call_args_list], [102, 104, 101, 105]
         )
         self.assertTrue(save.call_args.args[1].read().startswith(b"%PDF"))
+
+    @override_settings(TIME_ZONE="America/Toronto")
+    def test_pdf_dates_use_local_timezone_across_daylight_saving_time(self):
+        cases = [
+            (timezone.datetime(2026, 1, 1, 3, 30, tzinfo=timezone.UTC), "2025-12-31"),
+            (timezone.datetime(2026, 7, 1, 3, 30, tzinfo=timezone.UTC), "2026-06-30"),
+            (timezone.datetime(2026, 7, 1, 5, 0, tzinfo=timezone.UTC), "2026-07-01"),
+        ]
+        for timestamp, local_date in cases:
+            with self.subTest(timestamp=timestamp):
+                order = self.orders[0]
+                order.order_date = timestamp
+                elements = []
+                with patch("project.utils.timezone.now", return_value=timestamp):
+                    utils.order_to_pdf(order, elements=elements)
+                date_text = next(
+                    item.getPlainText()
+                    for item in elements
+                    if isinstance(item, Paragraph)
+                    and item.getPlainText().startswith("Order Date:")
+                )
+                self.assertIn(f"Order Date: {local_date}", date_text)
+                self.assertIn(f"PDF Generated: {local_date}", date_text)
 
     @patch("project.views.generate_filtered_orders_pdf_task.delay")
     def test_pdf_receives_order_expression(self, delay):
