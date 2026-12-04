@@ -89,7 +89,7 @@
               <label for="donation_amount">
                 {% trans "Donation Amount" %} <span class="optional">({% trans "optional" %})</span>
               </label>
-              <div class="input-group">
+              <div class="amount-input-wrap">
                 <span class="currency">$</span>
                 <input type="number"
                        id="donation_amount"
@@ -98,7 +98,6 @@
                        min="0"
                        step="0.01"
                        max="99999.99"
-                       class="form-control donation-input"
                        placeholder="0.00">
               </div>
               <small class="form-text text-muted">
@@ -289,23 +288,6 @@
       color: #999;
       font-weight: normal;
       font-size: 0.9rem;
-    }
-
-    .input-group {
-      display: flex;
-      align-items: center;
-      position: relative;
-    }
-
-    .currency {
-      position: absolute;
-      left: 12px;
-      font-weight: 600;
-      color: #666;
-    }
-
-    .donation-input {
-      padding-left: 2rem;
     }
 
     .form-control {
