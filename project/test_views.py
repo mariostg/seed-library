@@ -136,6 +136,7 @@ class SearchPlantNameTest(TestCase):
 class DonationViewsTest(TestCase):
     def setUp(self):
         self.client = Client(headers={"host": "localhost"})
+        LibrarySetting.objects.create(is_accepting_donations=True)
         with override("en"):
             self.donation_page_url = reverse("donation-page")
             self.checkout_url = reverse("donation-checkout-session")
@@ -144,6 +145,12 @@ class DonationViewsTest(TestCase):
         response = self.client.get(self.donation_page_url)
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "project/donations.html")
+
+    @override_settings(STRIPE_DONATION_MIN_AMOUNT="1.50")
+    def test_fractional_minimum_rounds_up_for_whole_dollar_input(self):
+        response = self.client.get(self.donation_page_url)
+        self.assertContains(response, 'min="2"')
+        self.assertContains(response, "Minimum donation: $2")
 
     @override_settings(
         STRIPE_SECRET_KEY="sk_test_key",
@@ -182,7 +189,7 @@ class DonationViewsTest(TestCase):
 
         response = self.client.post(
             self.checkout_url,
-            data={"donation_amount": "12.50", "is_recurring": "on"},
+            data={"donation_amount": "12", "is_recurring": "on"},
         )
 
         self.assertEqual(response.status_code, 302)
@@ -193,6 +200,19 @@ class DonationViewsTest(TestCase):
             call_kwargs["line_items"][0]["price_data"]["recurring"]["interval"],
             "month",
         )
+        self.assertEqual(
+            call_kwargs["line_items"][0]["price_data"]["unit_amount"], 1200
+        )
+
+    @patch("project.views.stripe")
+    def test_fractional_donation_is_rejected(self, mock_stripe):
+        for amount in ("12.50", "0.001"):
+            with self.subTest(amount=amount):
+                response = self.client.post(
+                    self.checkout_url, {"donation_amount": amount}, follow=True
+                )
+                self.assertContains(response, "Please enter a whole dollar amount.")
+                mock_stripe.checkout.Session.create.assert_not_called()
 
     @override_settings(
         STRIPE_SECRET_KEY="sk_test_key",
@@ -390,7 +410,7 @@ class SeedOrderDonationCheckoutTest(TestCase):
             id="cs_seed_order_1", url="https://checkout.stripe.com/test-order-donation"
         )
 
-        response = self.client.post(self.checkout_url, {"donation_amount": "12.50"})
+        response = self.client.post(self.checkout_url, {"donation_amount": "12"})
 
         self.assertEqual(response.status_code, 302)
         self.assertEqual(
@@ -404,8 +424,20 @@ class SeedOrderDonationCheckoutTest(TestCase):
         self.assertEqual(donation.donor_email, "order-donor@example.com")
         self.assertIn("12 Garden Road", donation.donor_address)
         kwargs = mock_stripe.checkout.Session.create.call_args.kwargs
-        self.assertEqual(kwargs["line_items"][0]["price_data"]["unit_amount"], 1250)
+        self.assertEqual(kwargs["line_items"][0]["price_data"]["unit_amount"], 1200)
         self.assertEqual(kwargs["metadata"]["donation_id"], str(donation.id))
+
+    def test_fractional_donation_is_rejected_without_creating_an_order(self):
+        for amount in ("12.50", "0.001"):
+            with self.subTest(amount=amount):
+                response = self.client.post(
+                    self.checkout_url, {"donation_amount": amount}, follow=True
+                )
+                self.assertContains(response, "Please enter a whole dollar amount.")
+                self.assertFalse(Order.objects.filter(customer=self.customer).exists())
+                self.assertTrue(
+                    ShoppingCart.objects.filter(customer=self.customer).exists()
+                )
 
     @override_settings(STRIPE_SECRET_KEY="sk_test_key", STRIPE_DONATION_CURRENCY="cad")
     @patch("project.views.stripe")

@@ -4,7 +4,7 @@ import json
 import logging
 import re
 from datetime import datetime
-from decimal import Decimal, InvalidOperation
+from decimal import ROUND_CEILING, Decimal, InvalidOperation
 from urllib.parse import urlparse
 
 from celery.result import AsyncResult
@@ -4385,8 +4385,11 @@ def checkout(request):
             if parsed_amount < 0:
                 messages.error(request, _("Donation amount cannot be negative."))
                 return redirect("checkout")
-            if parsed_amount > Decimal("99999.99"):
+            if parsed_amount > Decimal("99999"):
                 messages.error(request, _("Donation amount is too large."))
+                return redirect("checkout")
+            if parsed_amount != parsed_amount.to_integral_value():
+                messages.error(request, _("Please enter a whole dollar amount."))
                 return redirect("checkout")
             donation_amount = parsed_amount.quantize(Decimal("0.01"))
         if donation_amount is not None and donation_amount > 0:
@@ -4510,10 +4513,10 @@ def _parse_donation_amount(raw_amount):
     except (InvalidOperation, ValueError):
         return None
 
-    if amount <= 0:
+    if not amount.is_finite() or amount <= 0:
         return None
 
-    return amount.quantize(Decimal("0.01"))
+    return amount
 
 
 def _get_min_donation_amount():
@@ -4776,7 +4779,9 @@ def donation_page(request):
     min_amount = _get_min_donation_amount()
     context = {
         "preset_amounts": (5, 10, 20, 50, 100),
-        "min_amount": min_amount,
+        "min_whole_amount": max(
+            1, min_amount.to_integral_value(rounding=ROUND_CEILING)
+        ),
         "stripe_publishable_key": settings.STRIPE_PUBLISHABLE_KEY,
     }
     return render(request, "project/donations.html", context)
@@ -4795,6 +4800,9 @@ def create_donation_checkout_session(request):
 
     amount = _parse_donation_amount(request.POST.get("donation_amount"))
     min_amount = _get_min_donation_amount()
+    if amount is not None and amount != amount.to_integral_value():
+        messages.error(request, _("Please enter a whole dollar amount."))
+        return redirect("donation-page")
     if amount is None or amount < min_amount:
         messages.error(
             request,
