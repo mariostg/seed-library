@@ -91,20 +91,3 @@
   >
   <label for="accepting_seed">{% trans "Show seeds accepted for donations" %}</label>
 </div>
-
-    <!--Input checkbox for seeds available-->
-<div class="form__field">
-  <input
-    type="checkbox"
-    id="seed_availability"
-    name="seed_availability"
-    value="available-seed"
-    hx-get="{% url 'search-plant-name' %}"
-    hx-trigger="click"
-    hx-target="#search-results"
-    hx-push-url="true"
-    hx-include="{{hx_include}}"
-    {% if seed_availability %} checked {% endif %}
-  />
-  <label for="seed_availability">{% trans "Show available seeds only" %}</label>
-</div>

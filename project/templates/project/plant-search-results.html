@@ -4,7 +4,7 @@
 <div style="display: flex; flex-direction: column; align-items: center; ">
 
 
-  {% if item_count == 0 and request.GET %}
+  {% if item_count == 0 and search_active %}
     <div class="alert alert--info">
       {% trans "No plant matches your search, try resetting the filters or verify your search term." %}
     </div>
@@ -19,7 +19,7 @@
       <div>
         <div class='flex-col-center'>{% trans "Search Results: Found" %} {{item_count}} {% trans "matches" %}</div>
         <div class='flex-col-center'>
-          <a href="{% url 'export-plant-search-results' %}?{{ request.GET.urlencode }}" class="btn btn-primary">{% trans "Export to CSV" %}</a>
+          <a href="{% url 'export-plant-search-results' %}?{{ query_string }}" class="btn btn-primary">{% trans "Export to CSV" %}</a>
         </div>
       </div>
     {% endif %}

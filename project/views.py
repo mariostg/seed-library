@@ -383,20 +383,25 @@ def search_plant_images(request):
 
 
 def search_plant_name(request):
-    if not request.GET:
+    filter_params = request.GET.copy()
+    if not filter_params and request.library_settings.is_shop_open and not request.htmx:
+        filter_params["seed_availability"] = "available-seed"
+
+    if not filter_params:
         data = models.PlantProfile.objects.none()
     elif request.user.is_authenticated:
         data = models.PlantProfile.all_objects.all().order_by("latin_name")
     else:
         data = models.PlantProfile.objects.all().order_by("latin_name")
 
-    object_list = filters.PlantProfileFilter(request.GET, queryset=data)
+    object_list = filters.PlantProfileFilter(filter_params, queryset=data)
+
     paginator = Paginator(object_list.qs, 24)  # Show 24 plants per page
     page_number = request.GET.get("page")
     page_obj = paginator.get_page(page_number)
 
     # Preserve active filter query parameters in pagination links.
-    query_params = request.GET.copy()
+    query_params = filter_params.copy()
     query_params.pop("page", None)
     query_string = query_params.urlencode()
 
@@ -580,6 +585,8 @@ def search_plant_name(request):
         "item_count": item_count,
         "hx_include": hx_include,
         "query_string": query_string,
+        "seed_availability": bool(filter_params.get("seed_availability")),
+        "search_active": bool(filter_params),
     }
     template = (
         "project/plant-search-results.html"

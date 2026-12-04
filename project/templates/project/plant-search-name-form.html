@@ -48,6 +48,7 @@
       <!--Input checkbox to filter for plants that are available only (is_active)-->
       <div class="form__field">
         <input type="checkbox" id="seed_availability" name="seed_availability"
+               value="available-seed"
                hx-get="{% url 'search-plant-name' %}"
                hx-trigger="change"
                hx-target="#search-results"

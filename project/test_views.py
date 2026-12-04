@@ -32,34 +32,94 @@ from project.models import (
 class SearchPlantNameTest(TestCase):
     def setUp(self):
         self.client = Client()
+        self.library_setting = LibrarySetting.objects.create(is_shop_open=True)
         self.plant1 = PlantProfile.objects.create(
             latin_name="Abies balsamea", seed_availability=True
         )
         self.plant2 = PlantProfile.objects.create(latin_name="Betula papyrifera")
-        self.search_url = reverse("search-plant-name")
+        with override("en"):
+            self.search_url = reverse("search-plant-name")
 
-    def test_empty_search_returns_no_results(self):
+    def test_open_shop_defaults_to_available_seeds(self):
         response = self.client.get(self.search_url)
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context["object_list"]), 0)
+        self.assertEqual(list(response.context["page_obj"].object_list), [self.plant1])
+        self.assertTrue(response.context["seed_availability"])
+        self.assertRegex(
+            response.content.decode(),
+            r'id="seed_availability"[^>]*\bchecked\b[^>]*>',
+        )
+        self.assertNotContains(response, 'id="seed_availability_sidebar"')
+        self.assertContains(response, "seed_availability=available-seed")
         self.assertTemplateUsed(response, "project/plant-catalog.html")
+
+    def test_closed_shop_keeps_initial_search_empty_and_unchecked(self):
+        self.library_setting.is_shop_open = False
+        self.library_setting.save()
+        response = self.client.get(self.search_url)
+        self.assertEqual(list(response.context["page_obj"].object_list), [])
+        self.assertFalse(response.context["seed_availability"])
+
+    def test_explicit_availability_filter_works_when_shop_is_closed(self):
+        self.library_setting.is_shop_open = False
+        self.library_setting.save()
+        response = self.client.get(
+            self.search_url, {"seed_availability": "available-seed"}
+        )
+        self.assertEqual(list(response.context["page_obj"].object_list), [self.plant1])
+        self.assertTrue(response.context["seed_availability"])
 
     def test_search_returns_correct_plant(self):
         response = self.client.get(
             self.search_url + "?seed_availability=available-seed"
         )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context["object_list"]), 1)
-        plant = response.context["object_list"][0]
+        self.assertEqual(len(response.context["page_obj"].object_list), 1)
+        plant = response.context["page_obj"].object_list[0]
         self.assertEqual(plant.latin_name, "Abies balsamea")
 
     def test_search_returns_all_plants_ordered(self):
-        response = self.client.get(self.search_url + "?any_name=")
+        response = self.client.get(
+            self.search_url + "?any_plant_name=&non_native_name="
+        )
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(len(response.context["object_list"]), 2)
-        plants = list(response.context["object_list"])
+        self.assertFalse(response.context["seed_availability"])
+        plants = list(response.context["page_obj"].object_list)
+        self.assertEqual(len(plants), 2)
         self.assertEqual(plants[0].latin_name, "Abies balsamea")
         self.assertEqual(plants[1].latin_name, "Betula papyrifera")
+
+    def test_unchecking_default_allows_all_plants_in_htmx_results(self):
+        response = self.client.get(
+            self.search_url,
+            {"any_plant_name": ""},
+            headers={"hx-request": "true"},
+        )
+        self.assertCountEqual(
+            response.context["page_obj"].object_list, [self.plant1, self.plant2]
+        )
+        self.assertFalse(response.context["seed_availability"])
+
+    def test_default_filter_is_preserved_in_pagination_and_csv(self):
+        for index in range(24):
+            PlantProfile.objects.create(
+                latin_name=f"Available plant {index:02}", seed_availability=True
+            )
+        response = self.client.get(self.search_url)
+        self.assertContains(response, "?page=2&seed_availability=available-seed")
+        page_two = self.client.get(
+            self.search_url, {"page": 2, "seed_availability": "available-seed"}
+        )
+        self.assertEqual(page_two.context["item_count"], 25)
+        self.assertTrue(page_two.context["seed_availability"])
+
+        with override("en"):
+            export_url = reverse("export-plant-search-results")
+        exported = self.client.get(
+            export_url, {"seed_availability": "available-seed"}
+        ).content.decode()
+        self.assertIn("Abies balsamea", exported)
+        self.assertNotIn("Betula papyrifera", exported)
 
     def test_htmx_request_uses_different_template(self):
         response = self.client.get(self.search_url, headers={"hx-request": "true"})
@@ -68,8 +128,7 @@ class SearchPlantNameTest(TestCase):
 
     def test_context_contains_required_data(self):
         response = self.client.get(self.search_url)
-        self.assertIn("search_filter", response.context)
-        self.assertIn("object_list", response.context)
+        self.assertIn("page_obj", response.context)
         self.assertEqual(response.context["url_name"], "index")
         self.assertEqual(response.context["title"], "Plant Profile Filter")
 
