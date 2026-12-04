@@ -19,6 +19,10 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 "X-Translated-Using: django-rosetta 0.10.2\n"
 
+#: project/templates/project/checkout.html project/templates/project/donations.html project/views.py
+msgid "Please enter a whole dollar amount."
+msgstr ""
+
 #: main/settings.py:131
 msgid "English"
 msgstr ""

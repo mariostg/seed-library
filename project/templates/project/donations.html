@@ -1,5 +1,6 @@
 {% extends "core/base.html" %}
 {% load i18n %}
+{% load l10n %}
 
 {% block title %}{% trans "Make a Donation" %}{% endblock title %}
 
@@ -34,14 +35,17 @@
               id="donation_amount"
               name="donation_amount"
               type="number"
-              min="{{ min_amount }}"
-              step="0.01"
-              value="10.00"
+              min="{{ min_whole_amount|unlocalize }}"
+              value="10"
               required
-              inputmode="decimal"
+              inputmode="numeric"
+              aria-describedby="donation-amount-help"
             >
           </div>
-          <small>{% blocktrans with min_amount=min_amount %}Minimum donation: ${{ min_amount }}{% endblocktrans %}</small>
+          <small id="donation-amount-help">
+            {% trans "Please enter a whole dollar amount." %}
+            {% blocktrans with min_amount=min_whole_amount %}Minimum donation: ${{ min_amount }}{% endblocktrans %}
+          </small>
         </div>
 
         <div class="field-group recurring-group">
