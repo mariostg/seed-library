@@ -95,7 +95,7 @@ def _build_filtered_orders_queryset(filter_params):
             orderitem_count=Count("items", distinct=True),
             total_seed_quantity=Sum("items__quantity"),
         )
-        .order_by("-order_date")
+        .order_by("order_date", "id")
     )
 
     pdf_status = filter_params.get("pdf_status")

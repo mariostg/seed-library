@@ -3,10 +3,15 @@ from unittest.mock import patch
 from django.contrib.auth.models import Group
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 from django.utils.translation import override
 
+from project import utils
 from project.models import Customer, Order, OrderSeedApplication, ProjectUser
-from project.tasks import _build_filtered_orders_queryset
+from project.tasks import (
+    _build_filtered_orders_queryset,
+    generate_filtered_orders_pdf_task,
+)
 
 
 class OrderApplicationFilterTests(TestCase):
@@ -169,6 +174,27 @@ class OrderNumberFilterTests(TestCase):
             self.url, {"order_id": "101-105", "status": "completed"}
         )
         self.assertEqual([order.pk for order in response.context["page_obj"]], [103])
+
+    @patch("project.tasks.default_storage.save", return_value="orders.pdf")
+    @patch("project.tasks.cleanup_generated_orders_pdfs")
+    def test_pdf_renders_oldest_orders_first_with_order_id_tiebreaker(
+        self, cleanup, save
+    ):
+        older = timezone.datetime(2024, 1, 1, tzinfo=timezone.UTC)
+        newer = timezone.datetime(2025, 1, 1, tzinfo=timezone.UTC)
+        for order_id, date in ((101, newer), (102, older), (104, older), (105, newer)):
+            Order.objects.filter(pk=order_id).update(order_date=date)
+
+        with patch("project.utils.order_to_pdf", wraps=utils.order_to_pdf) as render:
+            result = generate_filtered_orders_pdf_task.run(
+                filter_params={"status": "processing"}
+            )
+
+        self.assertEqual(result, "orders.pdf")
+        self.assertEqual(
+            [call.args[0].pk for call in render.call_args_list], [102, 104, 101, 105]
+        )
+        self.assertTrue(save.call_args.args[1].read().startswith(b"%PDF"))
 
     @patch("project.views.generate_filtered_orders_pdf_task.delay")
     def test_pdf_receives_order_expression(self, delay):
