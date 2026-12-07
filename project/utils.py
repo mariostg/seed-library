@@ -215,7 +215,7 @@ def stratification_need(plant: PlantProfile):
     if plant.stratification_detail:
         stratification_detail = plant.stratification_detail
 
-    if plant.stratification_duration:
+    if plant.stratification_duration.stratification_duration:
         stratification_duration = plant.stratification_duration.__str__()
 
     if stratification_detail and stratification_duration:
