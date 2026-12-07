@@ -3,6 +3,8 @@
 scripts/.env.media-archive
 
 db.sqlite3
+db.sqlite3-shm
+db.sqlite3-wal
 
 __pycache__
 *.pyc
@@ -22,6 +24,7 @@ static/images/plants/
 logs/*
 !logs/.gitkeep
 .backup-state/
+backups/*
 
 scripts/data/
 scripts/.env
