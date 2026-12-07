@@ -1,7 +1,14 @@
+{% load i18n %}
 {% if messages %}
   {% for message in messages %}
     <div class="container alert  alert--{{message.tags}}">
       <div class="alert__message">{{message|safe}}</div>
     </div>
   {% endfor %}
+{% endif %}
+<!-- is shop is open, display message indicating so-->
+{% if request.library_settings.is_shop_open %}
+  <div class="container alert alert--info">
+    <div class="alert__message">{% trans "The shop is currently open for online orders!" %}</div>
+  </div>
 {% endif %}
