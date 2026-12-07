@@ -726,7 +726,10 @@ def order_to_pdf(
 
         # Order Priority
         try:
-            _priority = f"<b>Priority</b>: {order.customer.application.priority} "
+            if order.donation_amount:
+                _priority = "<b>Priority</b>: 1 "
+            else:
+                _priority = f"<b>Priority</b>: {order.customer.application.priority} "
         except AttributeError:
             _priority = "<b>Priority</b>: N/A "
         priority = Paragraph(_priority, target_styles["Normal"])

@@ -34,8 +34,15 @@ The layout and styling are designed for printing-->
       </div>
       <div class="order-details">
         <p><strong>{% trans "Order Date:" %}</strong> {{ order.order_date }}</p>
-        <p><strong>{% trans "Donation Amount:" %}</strong> {{ order.donation }}</p>
+        <p><strong>{% trans "Donation Amount:" %}</strong> {{ order.donation_amount }}</p>
         <p><strong>{% trans "Order Application:" %}</strong> {% if order.customer.application %}{{ order.customer.application }}{% else %}{% trans "N/A" %}{% endif %}</p>
+        <p><strong>{% trans "Order Priority:" %}</strong>
+          {% if order.donation_amount %}
+            1
+          {% else %}
+            {% if order.customer.application %}{{ order.customer.application.priority }}{% else %}{% trans "N/A" %}{% endif %}
+          {% endif %}
+        </p>
         <p><strong>{% trans "Accept Substitutes:" %}</strong> {% if order.customer.accept_substitutes %}{% trans "Yes" %}{% else %}{% trans "No" %}{% endif %}</p>
       </div>
     </article>
