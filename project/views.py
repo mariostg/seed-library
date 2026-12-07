@@ -40,9 +40,11 @@ try:
 except ImportError:  # pragma: no cover - dependency should be available in runtime
     stripe = None
 
+from django.views.decorators.cache import cache_page
+
 from project import filters, forms, models, utils, vascan
 from project.acl_handler import group_required
-from project.models import ProjectUser
+from project.models import PlantProfile, ProjectUser
 from project.tasks import (
     generate_filtered_orders_pdf_task,
     get_orders_pdf_retention_days,
@@ -51,6 +53,13 @@ from project.tasks import (
 )
 
 logger = logging.getLogger(__name__)
+
+
+# Cache the product catalog for 5 minutes
+@cache_page(60 * 5)
+def plant_catalog_view(request):
+    plants = PlantProfile.objects.all().only("id", "name", "description", "family")
+    return render(request, "catalog.html", {"plants": plants})
 
 
 # Create your views here.

@@ -622,12 +622,15 @@ def create_order_from_cart(request, donation_amount=0, customer_note=""):
         )
 
         # Create OrderItems from cart items (seeds are free)
-        for cart_item in cart_items:
-            OrderItem.objects.create(
+        order_items = [
+            OrderItem(
                 order=order,
                 plant_profile=cart_item.plant_profile,
                 quantity=cart_item.quantity,
             )
+            for cart_item in cart_items
+        ]
+        OrderItem.objects.bulk_create(order_items, batch_size=100)
 
         # Clear the shopping cart
         cart_items.delete()

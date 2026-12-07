@@ -92,6 +92,7 @@ MIDDLEWARE = [
     "django_htmx.middleware.HtmxMiddleware",
     "project.acl_handler.UserAdminCheckMiddleware",
     "project.librarysettings.LibrarySettingsMiddleware",
+    "project.middleware.DatabasePerformanceMiddleware",
 ]
 
 if DEBUG:
@@ -127,6 +128,9 @@ DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.sqlite3",
         "NAME": BASE_DIR / "db.sqlite3",
+        "TIMEOUT": 30,  # 30-second timeout for locks
+        "CONN_MAX_AGE": 600,  # Keep connections open 10 mins
+        "ATOMIC_REQUESTS": False,  # Don't wrap in transactions by default
     }
 }
 
@@ -137,6 +141,15 @@ if DATABASE_URL:
         conn_max_age=600,
         ssl_require=not DEBUG,
     )
+
+# CACHES
+CACHES = {
+    "default": {
+        "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+        "LOCATION": "unique-snowflake-cache",
+        "TIMEOUT": 300,  # 5 minutes default
+    }
+}
 
 
 # Password validation
@@ -263,6 +276,14 @@ LOGGING = {
             "formatter": "verbose",
             "level": "WARNING",
         },
+        "db_performance_file": {
+            "class": "logging.handlers.RotatingFileHandler",
+            "filename": BASE_DIR / "logs/db_performance.log",
+            "formatter": "verbose",
+            "level": "WARNING",
+            "maxBytes": 1024 * 1024 * 5,  # 5MB
+            "backupCount": 3,
+        },
         "project_file": {
             "class": "logging.handlers.RotatingFileHandler",
             "filename": BASE_DIR / "logs/project.log",
@@ -292,6 +313,11 @@ LOGGING = {
         "django": {
             "handlers": ["console", "file"],
             "level": "INFO",
+            "propagate": False,
+        },
+        "django.request": {
+            "handlers": ["console", "db_performance_file"],
+            "level": "WARNING",
             "propagate": False,
         },
         "project": {
