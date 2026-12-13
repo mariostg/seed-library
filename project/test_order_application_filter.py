@@ -8,7 +8,14 @@ from django.utils.translation import override
 from reportlab.platypus import Paragraph
 
 from project import utils
-from project.models import Customer, Order, OrderSeedApplication, ProjectUser
+from project.models import (
+    Customer,
+    Order,
+    OrderItem,
+    OrderSeedApplication,
+    PlantProfile,
+    ProjectUser,
+)
 from project.tasks import (
     _build_filtered_orders_queryset,
     generate_filtered_orders_pdf_task,
@@ -120,6 +127,36 @@ class OrderApplicationFilterTests(TestCase):
             ),
             [self.garden_order],
         )
+
+    def test_detail_pdf_orders_items_like_detail_page(self):
+        for name in ("Zinnia", "Aster", "Milkweed"):
+            plant = PlantProfile.objects.create(
+                latin_name=f"Test {name}", english_name=name
+            )
+            OrderItem.objects.create(
+                order=self.garden_order, plant_profile=plant, quantity=1
+            )
+
+        with override("en"):
+            detail_url = reverse("admin-order-detail-page", args=[self.garden_order.pk])
+            pdf_url = reverse("admin-order-detail-pdf", args=[self.garden_order.pk])
+        detail = self.client.get(detail_url)
+        expected_names = [
+            item.plant_profile.english_name for item in detail.context["order_items"]
+        ]
+        self.assertEqual(expected_names, ["Aster", "Milkweed", "Zinnia"])
+
+        with patch("project.utils.Table", wraps=utils.Table) as table:
+            response = self.client.get(pdf_url)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.content.startswith(b"%PDF"))
+        item_rows = next(
+            call.args[0]
+            for call in table.call_args_list
+            if call.args[0][0] == ["No", "Plant", "Quantity"]
+        )
+        self.assertEqual([row[1] for row in item_rows[1:]], expected_names)
 
 
 class OrderNumberFilterTests(TestCase):

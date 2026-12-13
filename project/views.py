@@ -18,7 +18,7 @@ from django.core.files.storage import default_storage
 from django.core.paginator import Paginator
 from django.core.serializers.json import DjangoJSONEncoder
 from django.db import IntegrityError, transaction
-from django.db.models import Count, RestrictedError, Sum
+from django.db.models import Count, Prefetch, RestrictedError, Sum
 from django.db.utils import IntegrityError as DbIntegrityError
 from django.http import FileResponse, HttpResponse, HttpResponseBadRequest, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -5726,7 +5726,14 @@ def admin_order_detail_pdf(request, pk):
     try:
         order = (
             models.Order.objects.select_related("customer")
-            .prefetch_related("items__plant_profile")
+            .prefetch_related(
+                Prefetch(
+                    "items",
+                    queryset=models.OrderItem.objects.select_related(
+                        "plant_profile"
+                    ).order_by("plant_profile__english_name"),
+                )
+            )
             .get(id=pk)
         )
     except models.Order.DoesNotExist:
