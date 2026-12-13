@@ -770,6 +770,11 @@ class CustomerAddressForm(forms.ModelForm):
             "province": _("Province"),
             "postal_code": _("Postal Code"),
         }
+        help_texts = {
+            "address": _(
+                "Please manually add your appartment or PO Box number in this field as necessary."
+            ),
+        }
         widgets = {
             "address": forms.TextInput(attrs={"autocomplete": "street-address"}),
             "city": forms.TextInput(attrs={"autocomplete": "address-level2"}),

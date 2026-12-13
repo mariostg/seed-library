@@ -116,7 +116,8 @@
           </div>
 
           <div class="input-text">
-            <label for="{{ form.address.id_for_label }}">{{ form.address.label }}</label>
+            <label for="{{ form.address.id_for_label }}">{{ form.address.label }}
+              <br> <em><small>Please manually add your appartment or PO Box number in this field as necessary.</small></em></label>
             <input type="text"
                    name="{{ form.address.name }}"
                    id="{{ form.address.id_for_label }}"

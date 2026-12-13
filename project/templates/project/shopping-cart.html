@@ -33,6 +33,9 @@
           {% for field in address_form %}
             <div class="address-field">
               {{ field.label_tag }}
+              {% if field.help_text %}
+                <br><em><small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small></em>
+              {% endif %}
               {{ field }}
               {{ field.errors }}
             </div>
