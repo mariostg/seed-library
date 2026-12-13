@@ -918,6 +918,11 @@ urlpatterns += i18n_patterns(
         name="admin-order-confirm-shipped",
     ),
     path(
+        _("admin-order-cancel/<int:pk>/"),
+        views.admin_order_cancel,
+        name="admin-order-cancel",
+    ),
+    path(
         _("order-history/"),
         views.order_history,
         name="order-history",

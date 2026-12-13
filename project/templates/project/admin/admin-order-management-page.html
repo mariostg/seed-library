@@ -56,7 +56,7 @@
             <th>{% trans "Status" %}</th>
             <th>{% trans "PDF Generated" %}</th>
             <th>{% trans "Priority" %}</th>
-            <th>{% trans "Views" %}</th>
+            <th>{% trans "Actions" %}</th>
           </tr>
         </thead>
         <tbody>
@@ -90,6 +90,13 @@
                 <a href="{% url 'admin-order-detail-page' order.id %}">{% trans "HTML" %}</a>
                 <span> | </span>
                 <a href="{% url 'admin-order-detail-pdf' order.id %}">{% trans "PDF" %}</a>
+                {% if order.status == "processing" or order.status == "completed" %}
+                  <span> | </span>
+                  <form method="post" action="{% url 'admin-order-cancel' order.id %}">
+                    {% csrf_token %}
+                    <button type="submit">{% trans "Cancel" %}</button>
+                  </form>
+                {% endif %}
               </td>
             </tr>
           {% empty %}

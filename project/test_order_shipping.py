@@ -43,7 +43,83 @@ class OrderShippingTests(TestCase):
         OrderItem.objects.create(order=self.order, plant_profile=plant, quantity=2)
         with override("en"):
             self.url = reverse("admin-order-confirm-shipped", args=[self.order.pk])
+            self.cancel_url = reverse("admin-order-cancel", args=[self.order.pk])
             self.management_url = reverse("admin-order-management-page")
+
+    def test_processing_and_completed_orders_can_be_cancelled(self):
+        for status in ("processing", "completed"):
+            with self.subTest(status=status):
+                Order.objects.filter(pk=self.order.pk).update(status=status)
+                response = self.client.post(self.cancel_url)
+                self.order.refresh_from_db()
+                self.assertEqual(self.order.status, "cancelled")
+                self.assertRedirects(
+                    response, self.management_url, fetch_redirect_response=False
+                )
+                messages = [str(message) for message in response.wsgi_request._messages]
+                self.assertTrue(
+                    any("cancelled" in message.lower() for message in messages)
+                )
+
+    def test_shipped_and_cancelled_orders_cannot_be_cancelled(self):
+        for status in ("shipped", "cancelled"):
+            with self.subTest(status=status):
+                Order.objects.filter(pk=self.order.pk).update(status=status)
+                response = self.client.post(self.cancel_url)
+                self.order.refresh_from_db()
+                self.assertEqual(self.order.status, status)
+                messages = [str(message) for message in response.wsgi_request._messages]
+                self.assertFalse(
+                    any("Order cancelled." in message for message in messages)
+                )
+                if status == "shipped":
+                    self.assertTrue(
+                        any(
+                            "Shipped orders cannot be cancelled." in message
+                            for message in messages
+                        )
+                    )
+
+    def test_cancellation_requires_post_and_shop_manager(self):
+        self.assertEqual(self.client.get(self.cancel_url).status_code, 405)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "completed")
+
+        self.client.force_login(ProjectUser.objects.create_user(username="not-manager"))
+        self.assertNotEqual(self.client.post(self.cancel_url).status_code, 200)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "completed")
+
+    def test_cancellation_requires_csrf_token(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(ProjectUser.objects.get(username="shipping-manager"))
+        self.assertNotEqual(client.post(self.cancel_url).status_code, 200)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "completed")
+
+    def test_missing_order_cannot_be_cancelled(self):
+        response = self.client.post(reverse("admin-order-cancel", args=[999999]))
+        self.assertEqual(response.status_code, 404)
+
+    def test_management_page_shows_cancel_post_form_only_for_cancellable_orders(self):
+        processing = Order.objects.create(customer=self.customer, status="processing")
+        shipped = Order.objects.create(customer=self.customer, status="shipped")
+        cancelled = Order.objects.create(customer=self.customer, status="cancelled")
+
+        response = self.client.get(self.management_url)
+
+        self.assertContains(response, f'action="{self.cancel_url}"')
+        self.assertContains(
+            response,
+            f'action="{reverse("admin-order-cancel", args=[processing.pk])}"',
+        )
+        self.assertNotContains(
+            response, reverse("admin-order-cancel", args=[shipped.pk])
+        )
+        self.assertNotContains(
+            response, reverse("admin-order-cancel", args=[cancelled.pk])
+        )
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
 
     @patch("project.views.send_order_shipped_task.delay")
     def test_completed_order_is_shipped_and_queued_after_commit(self, delay):

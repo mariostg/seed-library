@@ -5278,6 +5278,27 @@ def admin_order_confirm_shipped(request, pk):
 
 
 @group_required("Shop Manager")
+@require_POST
+def admin_order_cancel(request, pk):
+    """Cancel an order unless it has already shipped."""
+    order = get_object_or_404(models.Order, pk=pk)
+    updated = models.Order.objects.filter(
+        pk=pk, status__in=("processing", "completed")
+    ).update(status="cancelled")
+
+    if updated:
+        messages.success(request, _("Order cancelled."))
+    else:
+        order.refresh_from_db(fields=["status"])
+        if order.status == "shipped":
+            messages.warning(request, _("Shipped orders cannot be cancelled."))
+        else:
+            messages.warning(request, _("Order cannot be cancelled."))
+
+    return redirect("admin-order-management-page")
+
+
+@group_required("Shop Manager")
 def admin_order_management_page(request):
     """Display orders placed by customers for management purposes. Includes pagination and order status filtering."""
     orders = (

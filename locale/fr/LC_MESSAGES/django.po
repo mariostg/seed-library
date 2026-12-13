@@ -1576,8 +1576,9 @@ msgstr ""
 #: project/templates/project/update/plant-seed-distribution-update.html:94
 #: project/templates/project/update/plant-sowing-update.html:69
 #: project/templates/project/update/plant-special-features-and-considerations-update.html:216
+#: project/templates/project/admin/admin-order-management-page.html
 msgid "Cancel"
-msgstr ""
+msgstr "Annuler"
 
 #: project/templates/project/admin/admin-image-page-results.html:13
 msgid "Image size"
@@ -5365,6 +5366,18 @@ msgstr "La commande a été marquée comme expédiée et l'avis d'expédition a 
 #: project/views.py
 msgid "Order marked as shipped, but the shipping notification could not be queued. Please notify the customer manually."
 msgstr "La commande a été marquée comme expédiée, mais l'avis d'expédition n'a pas pu être mis en file d'attente. Veuillez informer la clientèle manuellement."
+
+#: project/views.py
+msgid "Order cancelled."
+msgstr "Commande annulée."
+
+#: project/views.py
+msgid "Shipped orders cannot be cancelled."
+msgstr "Les commandes expédiées ne peuvent pas être annulées."
+
+#: project/views.py
+msgid "Order cannot be cancelled."
+msgstr "La commande ne peut pas être annulée."
 
 #: project/utils.py
 #, python-format
