@@ -2922,6 +2922,7 @@ def plant_collection_csv(request):
         "Access Administrator",
         "Plant Profile Manager",
         "Library Manager",
+        "Data Analyst",
     ]
 )
 def siteadmin(request):

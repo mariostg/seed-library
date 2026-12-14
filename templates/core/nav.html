@@ -64,7 +64,7 @@
     {% else %}
       <a class='btn' href="{% url 'login' %}">{% trans "Login" %}</a>
     {% endif %}
-    {% if request.user.is_plant_profile_manager or request.user.is_image_manager or request.user.is_library_manager %}
+    {% if request.user.is_plant_profile_manager or request.user.is_image_manager or request.user.is_library_manager or request.user.is_data_analyst %}
       <li><a class='btn' href="{% url 'site-admin' %}">{% trans "Library Management" %}</a></li>
     {% endif %}
 
