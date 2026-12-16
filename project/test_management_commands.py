@@ -1,4 +1,5 @@
 from io import StringIO
+from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
 from django.core.management import call_command
@@ -128,6 +129,26 @@ class CreateDummyOrdersCommandTest(TestCase):
             command._sequential_datetime_for_order(0, 1, 2021, 2024),
             order_dates[0],
         )
+
+    @override_settings(DEBUG=True)
+    def test_uses_requested_order_status(self):
+        with (
+            patch("project.models.encrypt_email", return_value="test-encrypted-email"),
+            patch("project.models.email_hash", side_effect=lambda email: email),
+        ):
+            call_command("create_dummy_orders", "--count", "3", "--status", "shipped")
+
+        self.assertEqual(
+            set(Order.objects.values_list("status", flat=True)), {"shipped"}
+        )
+
+    @override_settings(DEBUG=True)
+    def test_rejects_invalid_order_status(self):
+        with self.assertRaises(CommandError):
+            call_command("create_dummy_orders", "--count", "1", "--status", "invalid")
+
+        self.assertEqual(Order.objects.count(), 0)
+        self.assertEqual(Customer.objects.count(), 0)
 
     @override_settings(DEBUG=True)
     def test_creates_orders_with_on_qc_and_varied_years(self):

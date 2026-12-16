@@ -5309,7 +5309,7 @@ def admin_order_management_page(request):
             orderitem_count=Count("items", distinct=True),
             total_seed_quantity=Sum("items__quantity"),
         )
-        .order_by("-order_date")
+        .order_by("id")
     )
 
     pdf_status = request.GET.get("pdf_status")

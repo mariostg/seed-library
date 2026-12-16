@@ -50,6 +50,12 @@ class Command(BaseCommand):
             action="store_true",
             help="Delete existing orders, order items, customers, and carts first.",
         )
+        parser.add_argument(
+            "--status",
+            type=str,
+            choices=[status for status, _ in models.Order.ORDER_STATUS_CHOICES],
+            help="Order status for generated orders (default: random).",
+        )
 
     @transaction.atomic
     def handle(self, *args, **options):
@@ -61,12 +67,17 @@ class Command(BaseCommand):
         from_year = options["from_year"]
         to_year = options["to_year"]
         city = options["city"]
+        status = options["status"]
         clear_existing = options["clear_existing"]
 
         if count <= 0:
             raise CommandError("--count must be greater than 0")
         if from_year > to_year:
             raise CommandError("--from-year must be less than or equal to --to-year")
+
+        order_statuses = [status for status, _ in models.Order.ORDER_STATUS_CHOICES]
+        if status is not None and status not in order_statuses:
+            raise CommandError(f"--status must be one of: {', '.join(order_statuses)}")
 
         rng = random.Random(seed)
 
@@ -108,7 +119,6 @@ class Command(BaseCommand):
         ]
         ontario_cities = ["Ottawa", "Toronto", "Kingston", "Hamilton", "London"]
         quebec_cities = ["Montreal", "Quebec City", "Gatineau", "Sherbrooke", "Laval"]
-        order_statuses = [status for status, _ in models.Order.ORDER_STATUS_CHOICES]
 
         created_orders = 0
         created_items = 0
@@ -133,7 +143,7 @@ class Command(BaseCommand):
 
             order = models.Order.objects.create(
                 customer=customer,
-                status=rng.choice(order_statuses),
+                status=status if status is not None else rng.choice(order_statuses),
                 donation_amount=rng.choice([0, 0, 0, 5, 10, 20]),
                 customer_note=DEBUG_ORDER_NOTE,
             )
