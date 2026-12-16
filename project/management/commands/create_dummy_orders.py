@@ -1,5 +1,5 @@
 import random
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from django.conf import settings
 from django.core.management.base import BaseCommand, CommandError
@@ -138,7 +138,9 @@ class Command(BaseCommand):
                 customer_note=DEBUG_ORDER_NOTE,
             )
 
-            order_dt = self._random_datetime_for_year_range(rng, from_year, to_year)
+            order_dt = self._sequential_datetime_for_order(
+                idx, count, from_year, to_year
+            )
             models.Order.objects.filter(pk=order.pk).update(
                 order_date=order_dt,
             )
@@ -212,11 +214,10 @@ class Command(BaseCommand):
             f"{rng.randint(0, 9)}{rng.choice(letters)}{rng.randint(0, 9)}"
         )
 
-    def _random_datetime_for_year_range(self, rng, from_year, to_year):
-        year = rng.randint(from_year, to_year)
-        start = datetime(year, 1, 1, 8, 0, 0)
-        end = datetime(year, 12, 31, 20, 0, 0)
-        delta_seconds = int((end - start).total_seconds())
-        return timezone.make_aware(
-            start + timedelta(seconds=rng.randint(0, delta_seconds))
-        )
+    def _sequential_datetime_for_order(self, idx, count, from_year, to_year):
+        start = datetime(from_year, 1, 1, 8, 0, 0)
+        end = datetime(to_year, 12, 31, 20, 0, 0)
+        if count == 1:
+            return timezone.make_aware(start)
+
+        return timezone.make_aware(start + (end - start) * idx / (count - 1))

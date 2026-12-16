@@ -5,6 +5,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.test import TestCase, override_settings
 
+from project.management.commands.create_dummy_orders import Command
 from project.models import (
     Customer,
     Order,
@@ -114,6 +115,20 @@ class AnalyzePlantProfilesCommandTest(TestCase):
 
 
 class CreateDummyOrdersCommandTest(TestCase):
+    def test_order_dates_are_sequential_across_configured_years(self):
+        command = Command()
+        order_dates = [
+            command._sequential_datetime_for_order(idx, 4, 2021, 2024)
+            for idx in range(4)
+        ]
+
+        self.assertEqual(order_dates, sorted(order_dates))
+        self.assertEqual(len(order_dates), len(set(order_dates)))
+        self.assertEqual(
+            command._sequential_datetime_for_order(0, 1, 2021, 2024),
+            order_dates[0],
+        )
+
     @override_settings(DEBUG=True)
     def test_creates_orders_with_on_qc_and_varied_years(self):
         for i in range(12):
@@ -140,6 +155,12 @@ class CreateDummyOrdersCommandTest(TestCase):
         provinces = set(Customer.objects.values_list("province", flat=True))
         self.assertIn("Ontario", provinces)
         self.assertIn("Quebec", provinces)
+
+        order_dates = list(
+            Order.objects.order_by("pk").values_list("order_date", flat=True)
+        )
+        self.assertEqual(order_dates, sorted(order_dates))
+        self.assertEqual(len(order_dates), len(set(order_dates)))
 
         years = set(Order.objects.values_list("order_date__year", flat=True).distinct())
         self.assertGreaterEqual(len(years), 3)
