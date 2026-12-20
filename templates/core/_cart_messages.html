@@ -1,0 +1,7 @@
+{% load i18n %}
+{% for message in messages %}
+  <div class="alert alert--{{ message.tags }} cart-message">
+    <div class="alert__message">{{ message }}</div>
+    <button type="button" class="cart-message__close" aria-label="{% trans 'Close' %}" onclick="this.parentElement.remove()">&times;</button>
+  </div>
+{% endfor %}

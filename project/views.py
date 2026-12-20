@@ -4227,26 +4227,33 @@ def add_to_cart(request, pk):
         except (ValueError, TypeError):
             quantity = 1
 
-    max_items = (
-        None
-        if customer.application and customer.application.priority == 1
-        else utils.MAX_NON_PRIORITY_CART_ITEMS
-    )
+    max_items = utils.get_cart_item_limit(customer)
 
     cart_item = utils.add_to_cart(request, plant, quantity)
     if not cart_item:
-        messages.error(
-            request,
-            _("Could not add %(quantity)d %(plant)s to cart.")
-            % {"quantity": quantity, "plant": plant.latin_name},
-        )
+        new_count = utils.get_cart_total(request)
+        if max_items is not None and new_count + quantity > max_items:
+            messages.error(
+                request,
+                _(
+                    "You can only order up to %(max_items)d items with your current application."
+                )
+                % {"max_items": max_items},
+            )
+        else:
+            messages.error(
+                request,
+                _("Could not add %(quantity)d %(plant)s to cart.")
+                % {"quantity": quantity, "plant": plant.latin_name},
+            )
         if is_htmx:
-            new_count = utils.get_cart_total(request)
-            response = render(request, "core/_messages.html", status=200)
+            response = render(request, "core/_cart_messages.html", status=200)
             response["HX-Trigger"] = json.dumps({"cartChanged": new_count})
-            response["HX-Retarget"] = "#messages"
+            response["HX-Retarget"] = "#cart-messages"
             response["HX-Reswap"] = "innerHTML"
             return response
+        next_url = request.POST.get("next", request.GET.get("next", "shopping-cart"))
+        return redirect(next_url)
 
     new_count = utils.get_cart_total(request)
     show_limit_message = False
@@ -4266,8 +4273,8 @@ def add_to_cart(request, pk):
         # For HTMX requests, return a small trigger header with the updated cart count
         # so client can update the cart indicator without a full page refresh.
         if show_limit_message:
-            response = render(request, "core/_messages.html", status=200)
-            response["HX-Retarget"] = "#messages"
+            response = render(request, "core/_cart_messages.html", status=200)
+            response["HX-Retarget"] = "#cart-messages"
             response["HX-Reswap"] = "innerHTML"
         else:
             response = HttpResponse(status=200)
@@ -4313,11 +4320,7 @@ def update_cart_item(request, pk):
         if updated_item:
             messages.success(request, _("Cart updated."))
         else:
-            max_items = (
-                None
-                if customer.application and customer.application.priority == 1
-                else utils.MAX_NON_PRIORITY_CART_ITEMS
-            )
+            max_items = utils.get_cart_item_limit(customer)
             if max_items is None:
                 messages.error(request, _("Could not update cart."))
             else:

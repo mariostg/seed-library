@@ -429,6 +429,12 @@ def set_customer_in_session(request, customer):
     request.session.modified = True
 
 
+def get_cart_item_limit(customer):
+    if customer.application and customer.application.priority == 1:
+        return None
+    return MAX_NON_PRIORITY_CART_ITEMS
+
+
 def add_to_cart(request, plant_profile, quantity=1):
     """
     Add a plant to the shopping cart or update quantity if already exists.
@@ -439,13 +445,17 @@ def add_to_cart(request, plant_profile, quantity=1):
         quantity: Quantity to add (default 1)
 
     Returns:
-        ShoppingCart object or None if customer not in session
+        ShoppingCart object or None if no customer is in session or the limit is exceeded
     """
     from project.models import PlantProfile as PlantProfileModel
     from project.models import ShoppingCart
 
     customer = get_or_create_customer_from_session(request)
     if not customer:
+        return None
+
+    max_items = get_cart_item_limit(customer)
+    if max_items is not None and get_cart_total(request) + quantity > max_items:
         return None
 
     if isinstance(plant_profile, int):
@@ -493,11 +503,7 @@ def update_cart_item(request, plant_profile, quantity):
             cart_item.delete()
             return None
 
-        max_items = (
-            None
-            if customer.application and customer.application.priority == 1
-            else MAX_NON_PRIORITY_CART_ITEMS
-        )
+        max_items = get_cart_item_limit(customer)
         if max_items is not None:
             current_total = get_cart_total(request)
             desired_total = current_total - cart_item.quantity + quantity

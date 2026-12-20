@@ -52,6 +52,10 @@ class SearchPlantNameTest(TestCase):
         self.assertNotContains(response, 'id="seed_availability_sidebar"')
         self.assertContains(response, "seed_availability=available-seed")
         self.assertTemplateUsed(response, "project/plant-catalog.html")
+        self.assertContains(
+            response,
+            'id="cart-messages" class="cart-messages" aria-live="assertive"',
+        )
 
     def test_closed_shop_keeps_initial_search_empty_and_unchecked(self):
         self.library_setting.is_shop_open = False
@@ -943,19 +947,138 @@ class AddToCartLimitTest(TestCase):
             {"is_shop_open": True, "is_accepting_donations": True},
         )()
 
-    def test_adding_past_limit_still_updates_cart_and_shows_notice(self):
+    def test_adding_past_limit_is_rejected_with_htmx_message(self):
         response = project_views.add_to_cart(self.request, self.plant.pk)
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.headers["HX-Trigger"], '{"cartChanged": 26}')
+        self.assertEqual(response.headers["HX-Trigger"], '{"cartChanged": 0}')
+        self.assertEqual(response.headers["HX-Retarget"], "#cart-messages")
+        self.assertContains(response, 'aria-label="Close"')
+        self.assertNotContains(
+            response, "The shop is currently open for online orders!"
+        )
+        self.assertContains(
+            response,
+            "You can only order up to 25 items with your current application.",
+        )
+        self.assertFalse(ShoppingCart.objects.filter(customer=self.customer).exists())
+
+    def test_adding_past_limit_keeps_existing_cart_and_redirects(self):
+        cart_item = ShoppingCart.objects.create(
+            customer=self.customer, plant_profile=self.plant, quantity=24
+        )
+        self.request.META.pop("HTTP_HX_REQUEST")
+        response = project_views.add_to_cart(self.request, self.plant.pk)
+
+        self.assertEqual(response.status_code, 302)
+        cart_item.refresh_from_db()
+        self.assertEqual(cart_item.quantity, 24)
+        self.assertIn(
+            "You can only order up to 25 items with your current application.",
+            [str(message) for message in django_messages.get_messages(self.request)],
+        )
+
+    def test_adding_exactly_the_limit_succeeds(self):
+        self.request.POST = self.request.POST.copy()
+        self.request.POST["quantity"] = "25"
+        response = project_views.add_to_cart(self.request, self.plant.pk)
+
+        self.assertEqual(response.headers["HX-Trigger"], '{"cartChanged": 25}')
+        self.assertEqual(response.headers["HX-Retarget"], "#cart-messages")
         self.assertContains(
             response,
             "You have reached the maximum of 25 items for your current application.",
         )
-        cart_item = ShoppingCart.objects.get(
-            customer=self.customer, plant_profile=self.plant
+        self.assertEqual(ShoppingCart.objects.get(customer=self.customer).quantity, 25)
+
+    def test_priority_customer_can_add_past_limit(self):
+        self.application.priority = 1
+        self.application.save(update_fields=["priority"])
+
+        response = project_views.add_to_cart(self.request, self.plant.pk)
+
+        self.assertEqual(response.headers["HX-Trigger"], '{"cartChanged": 26}')
+        self.assertEqual(ShoppingCart.objects.get(customer=self.customer).quantity, 26)
+        self.assertNotContains(response, "You can only order up to")
+
+    def test_updating_past_limit_uses_same_message_and_keeps_quantity(self):
+        cart_item = ShoppingCart.objects.create(
+            customer=self.customer, plant_profile=self.plant, quantity=1
         )
+        response = project_views.update_cart_item(self.request, self.plant.pk)
+
+        self.assertEqual(response.status_code, 302)
+        cart_item.refresh_from_db()
+        self.assertEqual(cart_item.quantity, 1)
+        self.assertIn(
+            "You can only order up to 25 items with your current application.",
+            [str(message) for message in django_messages.get_messages(self.request)],
+        )
+
+    def test_priority_customer_can_update_past_limit(self):
+        self.application.priority = 1
+        self.application.save(update_fields=["priority"])
+        cart_item = ShoppingCart.objects.create(
+            customer=self.customer, plant_profile=self.plant, quantity=1
+        )
+        response = project_views.update_cart_item(self.request, self.plant.pk)
+
+        self.assertEqual(response.status_code, 302)
+        cart_item.refresh_from_db()
         self.assertEqual(cart_item.quantity, 26)
+
+    def test_add_limit_counts_other_cart_items(self):
+        other = PlantProfile.objects.create(latin_name="Betula papyrifera")
+        ShoppingCart.objects.create(
+            customer=self.customer, plant_profile=other, quantity=24
+        )
+        self.request.POST = self.request.POST.copy()
+        self.request.POST["quantity"] = "2"
+
+        response = project_views.add_to_cart(self.request, self.plant.pk)
+
+        self.assertEqual(response.headers["HX-Trigger"], '{"cartChanged": 24}')
+        self.assertContains(
+            response,
+            "You can only order up to 25 items with your current application.",
+        )
+        self.assertFalse(
+            ShoppingCart.objects.filter(
+                customer=self.customer, plant_profile=self.plant
+            ).exists()
+        )
+
+    def test_get_at_limit_does_not_increase_existing_quantity(self):
+        cart_item = ShoppingCart.objects.create(
+            customer=self.customer, plant_profile=self.plant, quantity=25
+        )
+        self.request.method = "GET"
+        response = project_views.add_to_cart(self.request, self.plant.pk)
+
+        self.assertEqual(response.headers["HX-Trigger"], '{"cartChanged": 25}')
+        self.assertContains(
+            response,
+            "You can only order up to 25 items with your current application.",
+        )
+        cart_item.refresh_from_db()
+        self.assertEqual(cart_item.quantity, 25)
+
+    def test_rejected_add_displays_french_limit_message(self):
+        with override("fr"):
+            response = project_views.add_to_cart(self.request, self.plant.pk)
+        self.assertContains(
+            response,
+            "Vous pouvez commander un maximum de 25 articles selon votre utilisation actuelle.",
+        )
+        self.assertContains(response, 'aria-label="Fermer"')
+
+    @patch("project.views.utils.add_to_cart", return_value=None)
+    def test_other_add_failure_uses_generic_message(self, add):
+        self.request.POST = self.request.POST.copy()
+        self.request.POST["quantity"] = "1"
+        response = project_views.add_to_cart(self.request, self.plant.pk)
+        self.assertContains(response, "Could not add 1 Abies balsamea to cart.")
+        self.assertNotContains(response, "You can only order up to")
 
     def test_cart_displays_quantity_update_and_personal_garden_notice(self):
         ShoppingCart.objects.create(

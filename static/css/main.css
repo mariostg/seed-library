@@ -399,6 +399,31 @@ input.wide textarea.wide {
   color: #f3f3f3;
 }
 
+.cart-messages {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 1000;
+  width: min(24rem, calc(100vw - 2rem));
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.cart-message {
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.cart-message__close {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-size: 1.5rem;
+  cursor: pointer;
+}
+
 body {
   display: flex;
   flex-direction: column;

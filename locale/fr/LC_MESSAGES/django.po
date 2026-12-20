@@ -19,6 +19,14 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "X-Translated-Using: django-rosetta 0.10.2\n"
 
+#: templates/core/_cart_messages.html
+msgid "Close"
+msgstr "Fermer"
+
+#: project/views.py
+msgid "You can only order up to %(max_items)d items with your current application."
+msgstr "Vous pouvez commander un maximum de %(max_items)d articles selon votre utilisation actuelle."
+
 #: project/templates/project/admin/admin-order-management-page.html
 msgid "Generate a PDF of the filtered orders. By default, only processing and not printed orders are included."
 msgstr "Générer un PDF des commandes filtrées. Par défaut, seulement les commandes 'processing' et 'not printed' sont inclus."
