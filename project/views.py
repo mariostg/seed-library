@@ -4172,6 +4172,7 @@ def shopping_cart(request):
         "edit_address": request.GET.get("edit_address") == "1",
         "cart_items": cart_items,
         "item_count": item_count,
+        "max_items": utils.get_cart_item_limit(customer),
     }
     return render(request, "project/shopping-cart.html", context)
 
@@ -4935,6 +4936,7 @@ def admin_order_seed_application_page(request):
             "orders_count",
             "seed_application",
             "priority",
+            "has_max_items",
             "id",
         )
         .order_by("priority")

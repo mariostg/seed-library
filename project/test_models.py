@@ -1,9 +1,40 @@
 from django.core.exceptions import ValidationError
-from django.db import IntegrityError
-from django.test import TestCase
+from django.db import IntegrityError, connection
+from django.db.migrations.executor import MigrationExecutor
+from django.test import TestCase, TransactionTestCase
 
 from project.email_security import email_hash
 from project.models import Customer, OrderSeedApplication, PlantProfile, ProjectUser
+
+
+class OrderSeedApplicationLimitMigrationTest(TransactionTestCase):
+    def test_existing_priorities_preserve_cart_limit(self):
+        before = ("project", "0157_alter_shoppingcart_options_alter_order_status")
+        after = ("project", "0158_orderseedapplication_has_max_items")
+        executor = MigrationExecutor(connection)
+        executor.migrate([before])
+        self.addCleanup(lambda: MigrationExecutor(connection).migrate([after]))
+        old_model = executor.loader.project_state([before]).apps.get_model(
+            "project", "OrderSeedApplication"
+        )
+        for priority in (0, 1, 2):
+            old_model.objects.create(
+                seed_application=f"Migration priority {priority}", priority=priority
+            )
+
+        executor = MigrationExecutor(connection)
+        executor.migrate([after])
+        model = executor.loader.project_state([after]).apps.get_model(
+            "project", "OrderSeedApplication"
+        )
+        self.assertEqual(
+            list(
+                model.objects.filter(seed_application__startswith="Migration priority")
+                .order_by("priority")
+                .values_list("priority", "has_max_items")
+            ),
+            [(0, True), (1, False), (2, True)],
+        )
 
 
 class PlantProfileHeightValidationTest(TestCase):

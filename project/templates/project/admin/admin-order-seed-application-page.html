@@ -17,6 +17,7 @@
           <tr>
             <th>{% trans "Priority" %}</th>
             <th>{% trans "Seed Application" %}</th>
+            <th>{% trans "Limit cart items" %}</th>
             <th>{% trans "Customer Count" %}</th>
             <th>Action</th>
           </tr>
@@ -26,6 +27,7 @@
             <tr class="{% cycle 'odd-row' 'even-row' %}">
               <td>{{item.priority}}</td>
               <td>{{ item.seed_application }}</td>
+              <td>{% if item.has_max_items %}{% trans "Yes" %}{% else %}{% trans "No" %}{% endif %}</td>
               <td>{{ item.orders_count }}</td>
               {% if user.is_authenticated %}
                 <td class='actions'>
@@ -38,7 +40,7 @@
             </tr>
           {% empty %}
             <tr>
-              <td colspan="3">{% trans "No seed applications found." %}</td>
+              <td colspan="5">{% trans "No seed applications found." %}</td>
             </tr>
           {% endfor %}
         </tbody>

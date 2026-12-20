@@ -46,7 +46,10 @@
 
       {% if cart_items %}
         <div class="cart-items-container">
-          <p class="alert alert-warning">{% trans "Please review your order to confirm quantities. Please note that to change the quantity of each species, you need to select the quantity, then press update to save your change. Please note that personal garden orders can order a maximum number of 25 seed envelopes." %}</p>
+          <p class="alert alert-warning">
+            {% trans "Please review your order to confirm quantities. To change the quantity of a species, select the quantity, then press update." %}
+            {% if max_items %}{% blocktrans %}Your current application allows a maximum of {{ max_items }} seed envelopes.{% endblocktrans %}{% endif %}
+          </p>
           <table class="cart-table">
             <thead>
               <tr>

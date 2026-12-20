@@ -19,6 +19,22 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "X-Translated-Using: django-rosetta 0.10.2\n"
 
+#: project/models.py project/templates/project/admin/admin-order-seed-application-page.html
+msgid "Limit cart items"
+msgstr "Limiter les articles du panier"
+
+#: project/models.py
+msgid "Apply the maximum cart item limit to this application."
+msgstr "Appliquer la limite maximale d'articles du panier à cette utilisation."
+
+#: project/templates/project/shopping-cart.html
+msgid "Please review your order to confirm quantities. To change the quantity of a species, select the quantity, then press update."
+msgstr "Veuillez vérifier les quantités de votre commande. Pour modifier la quantité d'une espèce, sélectionnez la quantité, puis appuyez sur « Mettre à jour »."
+
+#: project/templates/project/shopping-cart.html
+msgid "Your current application allows a maximum of %(max_items)s seed envelopes."
+msgstr "Votre utilisation actuelle permet un maximum de %(max_items)s enveloppes de semences."
+
 #: templates/core/_cart_messages.html
 msgid "Close"
 msgstr "Fermer"

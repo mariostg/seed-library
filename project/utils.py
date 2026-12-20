@@ -47,7 +47,7 @@ MONTHS = {
     12: "Dec",
 }
 
-MAX_NON_PRIORITY_CART_ITEMS = 25
+MAX_CART_ITEMS = 25
 
 LABEL_FONT_ROMAN = "Times-Roman"
 LABEL_FONT_BOLD = "Times-Bold"
@@ -430,9 +430,9 @@ def set_customer_in_session(request, customer):
 
 
 def get_cart_item_limit(customer):
-    if customer.application and customer.application.priority == 1:
+    if customer.application and not customer.application.has_max_items:
         return None
-    return MAX_NON_PRIORITY_CART_ITEMS
+    return MAX_CART_ITEMS
 
 
 def add_to_cart(request, plant_profile, quantity=1):

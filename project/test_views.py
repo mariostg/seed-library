@@ -917,7 +917,7 @@ class AddToCartLimitTest(TestCase):
     def setUp(self):
         self.factory = RequestFactory()
         self.application = OrderSeedApplication.objects.create(
-            seed_application="Personal Garden"
+            seed_application="Personal Garden", priority=1
         )
         self.customer = Customer.objects.create(
             first_name="Jane",
@@ -991,9 +991,10 @@ class AddToCartLimitTest(TestCase):
         )
         self.assertEqual(ShoppingCart.objects.get(customer=self.customer).quantity, 25)
 
-    def test_priority_customer_can_add_past_limit(self):
-        self.application.priority = 1
-        self.application.save(update_fields=["priority"])
+    def test_unlimited_application_can_add_past_limit(self):
+        self.application.priority = 0
+        self.application.has_max_items = False
+        self.application.save(update_fields=["priority", "has_max_items"])
 
         response = project_views.add_to_cart(self.request, self.plant.pk)
 
@@ -1015,9 +1016,10 @@ class AddToCartLimitTest(TestCase):
             [str(message) for message in django_messages.get_messages(self.request)],
         )
 
-    def test_priority_customer_can_update_past_limit(self):
-        self.application.priority = 1
-        self.application.save(update_fields=["priority"])
+    def test_unlimited_application_can_update_past_limit(self):
+        self.application.priority = 0
+        self.application.has_max_items = False
+        self.application.save(update_fields=["priority", "has_max_items"])
         cart_item = ShoppingCart.objects.create(
             customer=self.customer, plant_profile=self.plant, quantity=1
         )
@@ -1080,7 +1082,7 @@ class AddToCartLimitTest(TestCase):
         self.assertContains(response, "Could not add 1 Abies balsamea to cart.")
         self.assertNotContains(response, "You can only order up to")
 
-    def test_cart_displays_quantity_update_and_personal_garden_notice(self):
+    def test_cart_displays_quantity_update_and_limit_notice(self):
         ShoppingCart.objects.create(
             customer=self.customer, plant_profile=self.plant, quantity=1
         )
@@ -1088,11 +1090,21 @@ class AddToCartLimitTest(TestCase):
             response = project_views.shopping_cart(self.request)
         self.assertContains(
             response,
-            "Please review your order to confirm quantities. Please note that to "
-            "change the quantity of each species, you need to select the quantity, "
-            "then press update to save your change. Please note that personal garden "
-            "orders can order a maximum number of 25 seed envelopes.",
+            "Please review your order to confirm quantities. To change the quantity "
+            "of a species, select the quantity, then press update.",
         )
+        self.assertContains(response, "maximum of 25 seed envelopes")
+
+    def test_cart_does_not_display_limit_for_unlimited_application(self):
+        self.application.has_max_items = False
+        self.application.save(update_fields=["has_max_items"])
+        ShoppingCart.objects.create(
+            customer=self.customer, plant_profile=self.plant, quantity=1
+        )
+        with override("en"):
+            response = project_views.shopping_cart(self.request)
+        self.assertContains(response, "Please review your order")
+        self.assertNotContains(response, "maximum of 25 seed envelopes")
 
     def test_cart_displays_quantity_notice_in_french(self):
         ShoppingCart.objects.create(
@@ -1100,5 +1112,66 @@ class AddToCartLimitTest(TestCase):
         )
         with override("fr"):
             response = project_views.shopping_cart(self.request)
-        self.assertContains(response, "Veuillez vérifier votre commande")
+        self.assertContains(
+            response, "Veuillez vérifier les quantités de votre commande"
+        )
         self.assertContains(response, "25 enveloppes de semences")
+
+
+class OrderSeedApplicationLimitAdminTest(TestCase):
+    def setUp(self):
+        manager = ProjectUser.objects.create_user(username="application-limit-manager")
+        group, _ = Group.objects.get_or_create(name="Library Manager")
+        manager.groups.add(group)
+        self.client.force_login(manager)
+        self.application = OrderSeedApplication.objects.create(
+            seed_application="Example", priority=1, has_max_items=True
+        )
+        with override("en"):
+            self.list_url = reverse("admin-order-seed-application-page")
+            self.add_url = reverse("admin-order-seed-application-add")
+            self.edit_url = reverse(
+                "admin-order-seed-application-update", args=[self.application.pk]
+            )
+
+    def test_admin_lists_and_edits_limit(self):
+        response = self.client.get(self.list_url)
+        self.assertContains(response, "Limit cart items")
+        self.assertTrue(
+            next(
+                item["has_max_items"]
+                for item in response.context["object_list"]
+                if item["id"] == self.application.pk
+            )
+        )
+        response = self.client.get(self.edit_url)
+        self.assertContains(response, 'name="has_max_items"')
+        self.assertTrue(response.context["form"]["has_max_items"].value())
+        response = self.client.post(
+            self.edit_url, {"seed_application": "Example", "priority": 1}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.application.refresh_from_db()
+        self.assertFalse(self.application.has_max_items)
+        self.assertContains(self.client.get(self.list_url), "<td>No</td>")
+        self.client.post(
+            self.edit_url,
+            {"seed_application": "Example", "priority": 1, "has_max_items": "on"},
+        )
+        self.application.refresh_from_db()
+        self.assertTrue(self.application.has_max_items)
+
+    def test_new_application_defaults_to_limited_and_can_be_unlimited(self):
+        response = self.client.get(self.add_url)
+        self.assertTrue(response.context["form"]["has_max_items"].value())
+        self.client.post(self.add_url, {"seed_application": "Unlimited", "priority": 0})
+        self.assertFalse(
+            OrderSeedApplication.objects.get(seed_application="Unlimited").has_max_items
+        )
+        self.client.post(
+            self.add_url,
+            {"seed_application": "Limited", "priority": 1, "has_max_items": "on"},
+        )
+        self.assertTrue(
+            OrderSeedApplication.objects.get(seed_application="Limited").has_max_items
+        )

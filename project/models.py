@@ -1997,6 +1997,7 @@ class OrderSeedApplication(models.Model):
 
     Attributes:
         seed_application (TextField): A brief description of the application (max 255 chars).
+        has_max_items (bool): Whether the cart item limit applies.
     """
 
     seed_application = models.CharField(
@@ -2006,6 +2007,11 @@ class OrderSeedApplication(models.Model):
         default=0,
         verbose_name=_("Priority"),
         help_text=_("Lower numbers indicate higher priority. 0 means no priority."),
+    )
+    has_max_items = models.BooleanField(
+        default=True,
+        verbose_name=_("Limit cart items"),
+        help_text=_("Apply the maximum cart item limit to this application."),
     )
 
     def __str__(self) -> str:
