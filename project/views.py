@@ -5312,13 +5312,12 @@ def admin_order_management_page(request):
         .order_by("id")
     )
 
-    pdf_status = request.GET.get("pdf_status")
+    sanitized_params = filters.order_filter_params_with_defaults(request.GET)
+    pdf_status = sanitized_params.get("pdf_status")
     if pdf_status == "printed":
         orders = orders.filter(pdf_generated_at__isnull=False)
     elif pdf_status == "not_printed":
         orders = orders.filter(pdf_generated_at__isnull=True)
-
-    sanitized_params = request.GET.copy()
 
     order_filter = filters.OrderFilter(sanitized_params, queryset=orders)
     try:
@@ -5336,7 +5335,7 @@ def admin_order_management_page(request):
     seed_application = models.OrderSeedApplication.objects.all()
 
     # Preserve active filter query parameters in pagination links.
-    query_params = request.GET.copy()
+    query_params = sanitized_params.copy()
     query_params.pop("page", None)
     query_string = query_params.urlencode()
 
@@ -5354,6 +5353,7 @@ def admin_order_management_page(request):
         "url_name": "admin-order-management-page",
         "order_count": order_count,
         "seed_application": seed_application,
+        "filter_params": sanitized_params,
     }
     return render(request, "project/admin/admin-order-management-page.html", context)
 
@@ -5435,7 +5435,10 @@ def admin_customers_in_touch_page(request):
 @group_required("Shop Manager")
 def admin_order_filtered_to_pdf(request):
     """Queue generation of filtered-orders PDF and return to order management page."""
-    order_filter = filters.OrderFilter(request.GET, queryset=models.Order.objects.all())
+    filter_params = filters.order_filter_params_with_defaults(request.GET)
+    order_filter = filters.OrderFilter(
+        filter_params, queryset=models.Order.objects.all()
+    )
     try:
         order_filter.validate_order_seed_application()
     except ValueError:
@@ -5445,7 +5448,7 @@ def admin_order_filtered_to_pdf(request):
     except ValueError:
         return HttpResponseBadRequest(order_filter.form.errors["order_id"][0])
     task = generate_filtered_orders_pdf_task.delay(
-        filter_params=request.GET.dict(),
+        filter_params=filter_params.dict(),
         generated_by_user_id=request.user.id,
     )
     download_url = reverse(

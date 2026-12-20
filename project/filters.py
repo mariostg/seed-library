@@ -562,6 +562,13 @@ class OrderNumberFilter(django_filters.Filter):
     field_class = OrderNumberField
 
 
+def order_filter_params_with_defaults(params):
+    params = params.copy()
+    params.setdefault("status", "processing")
+    params.setdefault("pdf_status", "not_printed")
+    return params
+
+
 class OrderFilter(django_filters.FilterSet):
     """Filters used on order management page"""
 

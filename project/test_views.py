@@ -557,8 +557,8 @@ class AdminOrderManagementFilterTest(TestCase):
             username="order-manager",
             password="test-pass-123",
         )
-        library_manager_group, _ = Group.objects.get_or_create(name="Library Manager")
-        self.user.groups.add(library_manager_group)
+        shop_manager_group, _ = Group.objects.get_or_create(name="Shop Manager")
+        self.user.groups.add(shop_manager_group)
         self.client.force_login(self.user)
 
         self.application = OrderSeedApplication.objects.create(
@@ -643,7 +643,7 @@ class AdminOrderManagementFilterTest(TestCase):
         with override("en"):
             url = reverse("admin-order-management-page")
 
-        response = self.client.get(url, {"customer_last_name": "bro"})
+        response = self.client.get(url, {"customer_last_name": "bro", "status": ""})
 
         self.assertEqual(response.status_code, 200)
         orders = list(response.context["page_obj"].object_list)
@@ -664,7 +664,7 @@ class AdminOrderManagementFilterTest(TestCase):
 
         self.assertEqual(response.status_code, 200)
         mock_delay.assert_called_once_with(
-            filter_params={"status": "completed"},
+            filter_params={"status": "completed", "pdf_status": "not_printed"},
             generated_by_user_id=self.user.id,
         )
 

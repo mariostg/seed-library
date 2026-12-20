@@ -832,6 +832,8 @@ def order_to_pdf(
         styles = getSampleStyleSheet()
         _append_order_elements(elements, styles)
         doc.build(elements)
+        if generated_by is not None:
+            mark_orders_pdf_generated([order], generated_by=generated_by)
         pdf = buffer.getvalue()
         buffer.close()
         return pdf

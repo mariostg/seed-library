@@ -106,7 +106,7 @@ class OrderShippingTests(TestCase):
         shipped = Order.objects.create(customer=self.customer, status="shipped")
         cancelled = Order.objects.create(customer=self.customer, status="cancelled")
 
-        response = self.client.get(self.management_url)
+        response = self.client.get(self.management_url, {"status": ""})
 
         self.assertContains(response, f'action="{self.cancel_url}"')
         self.assertContains(
@@ -203,7 +203,7 @@ class OrderShippingTests(TestCase):
 
     def test_management_page_has_post_form_only_for_completed_orders(self):
         other = Order.objects.create(customer=self.customer, status="processing")
-        response = self.client.get(self.management_url)
+        response = self.client.get(self.management_url, {"status": ""})
         self.assertContains(response, f'action="{self.url}"')
         self.assertNotContains(
             response, reverse("admin-order-confirm-shipped", args=[other.pk])

@@ -117,7 +117,11 @@ class OrderApplicationFilterTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(
             delay.call_args.kwargs["filter_params"],
-            {"order_seed_application": str(self.garden.pk)},
+            {
+                "order_seed_application": str(self.garden.pk),
+                "status": "processing",
+                "pdf_status": "not_printed",
+            },
         )
         self.assertEqual(
             list(
@@ -151,6 +155,10 @@ class OrderApplicationFilterTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.content.startswith(b"%PDF"))
+        self.garden_order.refresh_from_db()
+        self.assertIsNotNone(self.garden_order.pdf_generated_at)
+        self.assertEqual(self.garden_order.pdf_generated_count, 1)
+        self.assertNotIn(self.garden_order, _build_filtered_orders_queryset({}))
         item_rows = next(
             call.args[0]
             for call in table.call_args_list
@@ -183,6 +191,78 @@ class OrderNumberFilterTests(TestCase):
             self.url = reverse("admin-order-management-page")
             self.pdf_url = reverse("admin-order-filtered-to-pdf")
 
+    @patch("project.views.generate_filtered_orders_pdf_task.delay")
+    def test_pdf_defaults_to_unprinted_processing_orders(self, delay):
+        delay.return_value.id = "default-filter-task"
+        Order.objects.filter(pk=101).update(pdf_generated_at=timezone.now())
+
+        page = self.client.get(self.url)
+        self.assertCountEqual(
+            [order.pk for order in page.context["page_obj"]], [102, 104, 105]
+        )
+        self.assertContains(page, 'value="processing" selected')
+        self.assertContains(page, 'value="not_printed" selected')
+        self.assertEqual(self.client.get(self.pdf_url).status_code, 302)
+        params = delay.call_args.kwargs["filter_params"]
+        self.assertEqual(params["status"], "processing")
+        self.assertEqual(params["pdf_status"], "not_printed")
+        self.assertCountEqual(
+            _build_filtered_orders_queryset(params).values_list("pk", flat=True),
+            [102, 104, 105],
+        )
+        self.assertCountEqual(
+            _build_filtered_orders_queryset({}).values_list("pk", flat=True),
+            [102, 104, 105],
+        )
+
+    @patch("project.views.generate_filtered_orders_pdf_task.delay")
+    def test_explicit_filters_override_pdf_defaults(self, delay):
+        delay.return_value.id = "override-filter-task"
+        Order.objects.filter(pk__in=[101, 103]).update(pdf_generated_at=timezone.now())
+        cases = [
+            ({"status": "completed", "pdf_status": "printed"}, [103]),
+            ({"status": "", "pdf_status": ""}, [101, 102, 103, 104, 105]),
+            ({"status": "", "pdf_status": "printed"}, [101, 103]),
+            ({"status": "processing", "pdf_status": ""}, [101, 102, 104, 105]),
+            ({"status": "completed"}, []),
+            ({"pdf_status": "printed"}, [101]),
+        ]
+        for params, expected in cases:
+            with self.subTest(params=params):
+                page = self.client.get(self.url, params)
+                self.assertCountEqual(
+                    [order.pk for order in page.context["page_obj"]], expected
+                )
+                self.assertEqual(self.client.get(self.pdf_url, params).status_code, 302)
+                queued = delay.call_args.kwargs["filter_params"]
+                self.assertEqual(queued["status"], params.get("status", "processing"))
+                self.assertEqual(
+                    queued["pdf_status"], params.get("pdf_status", "not_printed")
+                )
+                self.assertCountEqual(
+                    _build_filtered_orders_queryset(queued).values_list(
+                        "pk", flat=True
+                    ),
+                    expected,
+                )
+
+    @patch("project.tasks.default_storage.save", return_value="orders.pdf")
+    @patch("project.tasks.cleanup_generated_orders_pdfs")
+    def test_completed_pdf_is_excluded_from_next_default_export(self, cleanup, save):
+        manager = ProjectUser.objects.get(username="order-number-manager")
+        with patch("project.utils.order_to_pdf", wraps=utils.order_to_pdf) as render:
+            generate_filtered_orders_pdf_task.run(generated_by_user_id=manager.pk)
+            self.assertCountEqual(
+                [call.args[0].pk for call in render.call_args_list],
+                [101, 102, 104, 105],
+            )
+            render.reset_mock()
+            generate_filtered_orders_pdf_task.run(generated_by_user_id=manager.pk)
+            render.assert_not_called()
+        self.orders[0].refresh_from_db()
+        self.assertIsNotNone(self.orders[0].pdf_generated_at)
+        self.assertEqual(self.orders[0].pdf_generated_count, 1)
+
     def test_exact_list_range_and_mixed_filters(self):
         cases = [
             ("102", [102]),
@@ -193,7 +273,7 @@ class OrderNumberFilterTests(TestCase):
         ]
         for expression, expected in cases:
             with self.subTest(expression=expression):
-                params = {"order_id": expression}
+                params = {"order_id": expression, "status": ""}
                 response = self.client.get(self.url, params)
                 self.assertEqual(response.status_code, 200)
                 self.assertCountEqual(
@@ -264,7 +344,10 @@ class OrderNumberFilterTests(TestCase):
         response = self.client.get(self.url, params)
         self.assertContains(response, "order_id=101%2C103-104")
         self.assertEqual(self.client.get(self.pdf_url, params).status_code, 302)
-        self.assertEqual(delay.call_args.kwargs["filter_params"], params)
+        self.assertEqual(
+            delay.call_args.kwargs["filter_params"],
+            {**params, "pdf_status": "not_printed"},
+        )
         self.assertCountEqual(
             _build_filtered_orders_queryset(params).values_list("pk", flat=True),
             [101, 104],

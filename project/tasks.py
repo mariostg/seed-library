@@ -9,7 +9,7 @@ from django.core.files.storage import default_storage
 from django.db.models import Count, Sum
 from django.utils import timezone
 
-from project.filters import OrderFilter
+from project.filters import OrderFilter, order_filter_params_with_defaults
 from project.models import Donation, Order
 from project.utils import (
     render_many_orders_to_pdf,
@@ -88,6 +88,7 @@ def cleanup_generated_orders_pdfs(retention_days=None):
 
 
 def _build_filtered_orders_queryset(filter_params):
+    filter_params = order_filter_params_with_defaults(filter_params)
     orders = (
         Order.objects.select_related("customer")
         .prefetch_related("items__plant_profile")

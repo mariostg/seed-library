@@ -19,6 +19,10 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n > 1);\n"
 "X-Translated-Using: django-rosetta 0.10.2\n"
 
+#: project/templates/project/admin/admin-order-management-page.html
+msgid "Generate a PDF of the filtered orders. By default, only processing and not printed orders are included."
+msgstr "Générer un PDF des commandes filtrées. Par défaut, seulement les commandes 'processing' et 'not printed' sont inclus."
+
 #: project/templates/project/checkout.html project/templates/project/donations.html project/views.py
 msgid "Please enter a whole dollar amount."
 msgstr "Veuillez entrer un montant en dollars entiers."

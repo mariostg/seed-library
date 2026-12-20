@@ -27,20 +27,20 @@
       <div class="input-text">
         <label for="id_status">{% trans "Order status" %}</label>
         <select id="id_status" name="status">
-          <option value="">{% trans "All statuses" %}</option>
+          <option value="" {% if filter_params.status == "" %}selected{% endif %}>{% trans "All statuses" %}</option>
           {% for status in order_status_choices %}
-            <option value="{{ status.0 }}" {% if request.GET.status == status.0 %}selected{% endif %}>{{ status.1 }}</option>
+            <option value="{{ status.0 }}" {% if filter_params.status == status.0 %}selected{% endif %}>{{ status.1 }}</option>
           {% endfor %}
         </select>
       </div>
       <div class="input-select">
         <label for="id_pdf_status">{% trans "PDF status" %}</label>
         <select id="id_pdf_status" name="pdf_status">
-          <option value="">{% trans "All" %}</option>
-          <option value="printed" {% if request.GET.pdf_status == "printed" %}selected{% endif %}>
+          <option value="" {% if filter_params.pdf_status == "" %}selected{% endif %}>{% trans "All" %}</option>
+          <option value="printed" {% if filter_params.pdf_status == "printed" %}selected{% endif %}>
             {% trans "Printed (PDF created)" %}
           </option>
-          <option value="not_printed" {% if request.GET.pdf_status == "not_printed" %}selected{% endif %}>
+          <option value="not_printed" {% if filter_params.pdf_status == "not_printed" %}selected{% endif %}>
             {% trans "Not printed" %}
           </option>
         </select>
