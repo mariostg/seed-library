@@ -23,17 +23,6 @@
     <article class="wide">
       <p>{% trans "Upload a scanner export file or paste scanned values. Preview the results before confirming order closure." %}</p>
 
-      <!--bar code images to upload, read storage count and clear data from reader-->
-      <div class="flex-col-center">
-        <h3>{% trans "Upload data" %}</h3>
-        <img src="{% static 'images/scanner-upload-data.png' %}" alt="">
-      </div>
-      <p>&nbsp;</p>
-      <div class="flex-col-center">
-        <h3>{% trans "Read storage count" %}</h3>
-        <img src="{% static 'images/scanner-storage-count.png' %}" alt="">
-      </div>
-
 
       <form method="post" enctype="multipart/form-data" class="flex-col-center">
         {% csrf_token %}
