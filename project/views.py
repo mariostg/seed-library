@@ -5417,7 +5417,7 @@ def admin_donation_report_csv(request):
     return response
 
 
-@group_required("Shop Manager")
+@group_required(["Shop Manager", "Data Analyst"])
 def admin_customers_in_touch_page(request):
     """Display customers who wants to stay in touch."""
     customers = models.Customer.objects.filter(staying_in_touch=True).order_by(
@@ -5760,7 +5760,7 @@ def admin_order_detail_pdf(request, pk):
     return redirect("admin-order-detail-page", pk=order.id)
 
 
-@group_required("Shop Manager")
+@group_required(["Shop Manager", "Data Analyst"])
 def admin_order_statistics_page(request):
     """Display order statistics for management purposes."""
     stats = utils.get_order_statistics()
@@ -5783,7 +5783,7 @@ def _location_statistics_from_request(request):
     return stats, order_date_after, order_date_before
 
 
-@group_required("Shop Manager")
+@group_required(["Shop Manager", "Data Analyst"])
 def admin_order_statistics_by_location_page(request):
     """Display order statistics by city and postal code for management purposes."""
     stats, order_date_after, order_date_before = _location_statistics_from_request(
@@ -5842,7 +5842,7 @@ def admin_order_statistics_by_location_csv(request):
     return response
 
 
-@group_required("Shop Manager")
+@group_required(["Shop Manager", "Data Analyst"])
 def admin_most_ordered_seeds_page(request):
     """Display the most ordered seeds for management purposes."""
     most_ordered_seeds = utils.get_most_ordered_seeds(top_n=25)
