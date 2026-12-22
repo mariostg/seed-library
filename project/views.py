@@ -5380,7 +5380,7 @@ def _paid_donations_for_report(request):
     return donations, date_from, date_to
 
 
-@group_required("Shop Manager")
+@group_required(["Shop Manager", "Data Analyst"])
 def admin_donation_report_page(request):
     donations, date_from, date_to = _paid_donations_for_report(request)
     return render(
