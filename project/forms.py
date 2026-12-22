@@ -6,6 +6,7 @@ from django.utils.dates import MONTHS
 from django.utils.translation import gettext_lazy as _
 
 from project import models
+from project.email_security import email_hash
 
 
 class TextAreaField(forms.CharField):
@@ -451,8 +452,33 @@ class ProjectUserForm(ModelForm):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
 
+        self.fields["password"].widget = forms.PasswordInput()
+        if self.instance.pk:
+            self.fields["password"].required = False
+            self.fields["password"].label = _(
+                "New password (leave blank to keep the current password)"
+            )
+
         for __, field in self.fields.items():
             field.widget.attrs.update({"class": "input"})
+
+    def validate_email_unique(self, email):
+        digest = email_hash(email)
+        if (
+            digest
+            and models.ProjectUser.objects.filter(email_hash=digest)
+            .exclude(pk=self.instance.pk)
+            .exists()
+        ):
+            raise ValidationError(
+                _("A user with this email address already exists."),
+                code="duplicate",
+            )
+
+    def clean_email(self):
+        email = self.cleaned_data["email"]
+        self.validate_email_unique(email)
+        return email
 
 
 class GroupForm(forms.ModelForm):

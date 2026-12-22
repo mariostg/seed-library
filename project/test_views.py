@@ -9,6 +9,7 @@ from django.contrib import messages as django_messages
 from django.contrib.auth.models import AnonymousUser, Group
 from django.contrib.messages.storage.fallback import FallbackStorage
 from django.contrib.sessions.middleware import SessionMiddleware
+from django.db import IntegrityError
 from django.test import Client, RequestFactory, TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
@@ -911,6 +912,187 @@ class AdminOrderScanImportWorkflowTest(TestCase):
             invalid_entries=[],
         )
         mock_success_message.assert_called_once()
+
+
+class ProjectUserEmailValidationTest(TestCase):
+    def setUp(self):
+        manager = ProjectUser.objects.create_user(username="access-manager")
+        group, _ = Group.objects.get_or_create(name="Access Administrator")
+        manager.groups.add(group)
+        self.client.force_login(manager)
+        self.existing = ProjectUser.objects.create_user(
+            username="existing", email="Existing@example.com", password="old-password"
+        )
+        self.target = ProjectUser.objects.create_user(
+            username="target", email="target@example.com", password="old-password"
+        )
+        with override("en"):
+            self.add_url = reverse("project-user-add")
+            self.update_url = reverse("project-user-update", args=[self.target.pk])
+
+    def test_create_rejects_duplicate_email_case_insensitively(self):
+        response = self.client.post(
+            self.add_url,
+            {
+                "username": "new-user",
+                "email": " EXISTING@EXAMPLE.COM ",
+                "password": "new-password",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].has_error("email", "duplicate"))
+        self.assertContains(response, "A user with this email address already exists.")
+        self.assertFalse(ProjectUser.objects.filter(username="new-user").exists())
+
+    def test_update_rejects_duplicate_email_without_changing_user(self):
+        response = self.client.post(
+            self.update_url,
+            {
+                "username": "target",
+                "email": "EXISTING@example.com",
+                "password": "new-password",
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].has_error("email", "duplicate"))
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.email, "target@example.com")
+        self.assertTrue(self.target.check_password("old-password"))
+
+    def test_update_can_keep_email_and_password_without_reentering_password(self):
+        old_password = self.target.password
+        response = self.client.get(self.update_url)
+        self.assertNotContains(response, old_password)
+        self.assertContains(
+            response, "New password (leave blank to keep the current password)"
+        )
+        response = self.client.post(
+            self.update_url,
+            {"username": "target", "email": "TARGET@EXAMPLE.COM", "first_name": "New"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.first_name, "New")
+        self.assertEqual(self.target.password, old_password)
+
+    def test_update_can_change_email_without_changing_password(self):
+        response = self.client.post(
+            self.update_url, {"username": "target", "email": "new@example.com"}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.email, "new@example.com")
+        self.assertTrue(self.target.check_password("old-password"))
+
+    def test_create_and_update_can_set_passwords(self):
+        response = self.client.post(
+            self.add_url,
+            {
+                "username": "new-user",
+                "email": "new@example.com",
+                "password": "new-password",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(
+            ProjectUser.objects.get(username="new-user").check_password("new-password")
+        )
+        response = self.client.post(
+            self.update_url,
+            {
+                "username": "target",
+                "email": "target@example.com",
+                "password": "changed-password",
+            },
+        )
+        self.assertEqual(response.status_code, 302)
+        self.target.refresh_from_db()
+        self.assertTrue(self.target.check_password("changed-password"))
+
+    def test_duplicate_email_error_is_translated(self):
+        with override("fr"):
+            url = reverse("project-user-add")
+            response = self.client.post(
+                url,
+                {
+                    "username": "new-user",
+                    "email": "EXISTING@example.com",
+                    "password": "new-password",
+                },
+            )
+        self.assertContains(
+            response, "Un utilisateur avec cette adresse courriel existe déjà."
+        )
+
+    def test_duplicate_email_race_is_reported_on_create_and_update(self):
+        validate = project_views.forms.ProjectUserForm.validate_email_unique
+        cases = [
+            (self.add_url, {"username": "new-user", "password": "new-password"}),
+            (self.update_url, {"username": "target", "password": "new-password"}),
+        ]
+        for url, data in cases:
+            with self.subTest(url=url):
+                checks = []
+
+                def validate_after_initial_check(form, email, checks=checks):
+                    checks.append(email)
+                    if len(checks) > 1:
+                        validate(form, email)
+
+                with patch.object(
+                    project_views.forms.ProjectUserForm,
+                    "validate_email_unique",
+                    new=validate_after_initial_check,
+                ):
+                    response = self.client.post(
+                        url, {**data, "email": "EXISTING@example.com"}
+                    )
+                self.assertEqual(response.status_code, 200)
+                self.assertTrue(
+                    response.context["form"].has_error("email", "duplicate")
+                )
+                self.assertEqual(len(checks), 2)
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.email, "target@example.com")
+        self.assertFalse(ProjectUser.objects.filter(username="new-user").exists())
+
+    def test_unrelated_integrity_error_is_not_mislabeled_as_duplicate_email(self):
+        with patch.object(ProjectUser, "save", side_effect=IntegrityError("other")):
+            with self.assertRaisesRegex(IntegrityError, "other"):
+                self.client.post(
+                    self.add_url,
+                    {
+                        "username": "new-user",
+                        "email": "new@example.com",
+                        "password": "new-password",
+                    },
+                )
+
+    def test_duplicate_username_race_still_reports_username_error(self):
+        with patch.object(project_views.forms.ProjectUserForm, "validate_unique"):
+            response = self.client.post(
+                self.add_url,
+                {
+                    "username": "existing",
+                    "email": "new@example.com",
+                    "password": "new-password",
+                },
+            )
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].has_error("username", "unique"))
+
+    def test_blank_emails_remain_allowed_for_multiple_users(self):
+        response = self.client.post(
+            self.add_url, {"username": "without-email", "password": "new-password"}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(ProjectUser.objects.get(username="without-email").email, "")
+        response = self.client.post(
+            self.update_url, {"username": "target", "email": ""}
+        )
+        self.assertEqual(response.status_code, 302)
+        self.target.refresh_from_db()
+        self.assertEqual(self.target.email, "")
 
 
 class AddToCartLimitTest(TestCase):

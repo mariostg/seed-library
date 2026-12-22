@@ -14,6 +14,7 @@ from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.decorators import login_required
 from django.contrib.auth.models import Group, Permission
 from django.core import signing
+from django.core.exceptions import ValidationError
 from django.core.files.storage import default_storage
 from django.core.paginator import Paginator
 from django.core.serializers.json import DjangoJSONEncoder
@@ -2571,6 +2572,30 @@ def project_user_page(request):
     return render(request, "project/users/project-user-page.html", context)
 
 
+def _save_project_user(form):
+    try:
+        with transaction.atomic():
+            form.instance.save()
+    except IntegrityError:
+        try:
+            form.validate_email_unique(form.cleaned_data["email"])
+        except ValidationError as error:
+            form.add_error("email", error)
+            return False
+        if (
+            ProjectUser.objects.filter(username=form.cleaned_data["username"])
+            .exclude(pk=form.instance.pk)
+            .exists()
+        ):
+            form.add_error(
+                "username",
+                form.instance.unique_error_message(ProjectUser, ["username"]),
+            )
+            return False
+        raise
+    return True
+
+
 @group_required("Access Administrator")
 def project_user_add(request):
     context = {
@@ -2583,30 +2608,18 @@ def project_user_add(request):
             context["form"] = form
             obj: ProjectUser = form.save(commit=False)
             obj.set_password(form.cleaned_data["password"])
-            try:
-                obj.save()
+            if _save_project_user(form):
                 messages.success(
                     request,
                     _("Project User %(username)s created successfully.")
                     % {"username": obj.username},
                 )
                 return redirect("project-user-page")
-            except IntegrityError:
-                messages.error(
-                    request,
-                    _("Project User %(username)s exists already.")
-                    % {"username": obj.username},
-                )
-                return render(
-                    request,
-                    "project/simple-form.html",
-                    context,
-                )
         else:
             messages.error(request, _("Project User not valid."))
             context["form"] = form
     else:
-        context["form"] = forms.ProjectUserForm
+        context["form"] = forms.ProjectUserForm()
 
     return render(request, "project/simple-form.html", context)
 
@@ -2617,18 +2630,21 @@ def project_user_update(request, pk):
     form = forms.ProjectUserForm(instance=obj)
 
     if request.method == "POST":
+        original_password = obj.password
         form = forms.ProjectUserForm(request.POST, instance=obj)
         if form.is_valid():
             obj: ProjectUser = form.save(commit=False)
             if form.cleaned_data["password"]:
                 obj.set_password(form.cleaned_data["password"])
-                obj.save()
+            else:
+                obj.password = original_password
+            if _save_project_user(form):
                 messages.success(
                     request,
                     _("Project User %(username)s updated successfully.")
                     % {"username": obj.username},
                 )
-            return redirect("project-user-page")
+                return redirect("project-user-page")
 
     return render(
         request,
