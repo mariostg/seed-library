@@ -9,6 +9,9 @@
 <!-- is shop is open, display message indicating so-->
 {% if request.library_settings.is_shop_open %}
   <div class="container alert alert--info">
-    <div class="alert__message">{% trans "The shop is currently open for online orders!" %}</div>
+    <div class="alert__message">
+      {% trans "The shop is currently open for online orders! " %}
+      <a href='{% url 'how-to-order-seeds' %}'> {% trans "Learn more" %}</a>
+    </div>
   </div>
 {% endif %}

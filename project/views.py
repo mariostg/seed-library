@@ -4133,6 +4133,13 @@ def create_customer(request):
     return render(request, "project/customer-form.html", context)
 
 
+def how_to_order_seeds(request):
+    """
+    Display the "How to Order Seeds" page. Normally, this will be used only during the seed ordering process, i.e. when is_shop_open is True.
+    """
+    return render(request, "project/how-to-order-seeds.html")
+
+
 def shopping_cart(request):
     """
     Display the shopping cart with all items for current customer.

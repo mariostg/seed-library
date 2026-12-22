@@ -1,0 +1,174 @@
+{% extends "core/base.html" %}
+{% load i18n %}
+
+{% block title %}{% trans "How to order free seeds" %}{% endblock title %}
+
+{% block content %}
+  <main class="order-guide-page">
+    <article class="order-guide">
+      <header class="order-guide-intro">
+        <h1>{% trans "How to order free seeds" %}</h1>
+        <p>{% trans "These seeds are our gift to you – harvested, cleaned, packed, and distributed in hand-made and hand-labelled envelopes by volunteers. Every seed envelope helps build interconnected habitat – you are an essential part of building a resilient, nature-positive future! We thank you for your support and for growing interconnected habitats with us!" %}</p>
+        <p>{% blocktrans %}This year, we are launching a new system for ordering seeds online. We appreciate your patience should we encounter issues. If you are having technical difficulties ordering your seeds, please contact us at <a href="mailto:catalogue@wildflowerseedlibrary.ca">catalogue@wildflowerseedlibrary.ca</a>. Please note that as we are a volunteer-run organization, we will be doing our best to keep up with the emails we get.{% endblocktrans %}</p>
+      </header>
+
+      <section class="order-guide-donations">
+        <h2>{% trans "We welcome your donations!" %}</h2>
+        <p>{% blocktrans %}If you are able, we warmly welcome you to donate financially. Your one-time or small monthly donation covers postage and supports the Ottawa Wildflower Seed Library’s ongoing operations: <a href="https://wildflowerseedlibrary.ca/donations/donate">wildflowerseedlibrary.ca/donations/donate</a>.{% endblocktrans %}</p>
+        <p>{% trans "Since we began mailing seeds in 2020, the price of regular stamps has risen from $1.07 to a just-announced $2 for 2027. Your generosity may determine how far these seeds can go!" %}</p>
+      </section>
+
+      <section>
+        <h2>{% trans "Mailout regions" %}</h2>
+        <p>{% trans "Please note that we only mail seeds to Ontario, Québec, New Brunswick, and Nova Scotia as these provinces share common native plants." %}</p>
+      </section>
+
+      <section>
+        <h2>{% trans "Order of priority" %}</h2>
+        <p>{% trans "When you order seeds, we will ask you to identify your gardening project. This allows us to prioritize the orders we fill. Please note that we process orders according to the following priority:" %}</p>
+        <div class="order-guide-priorities">
+          <div class="order-guide-priority">
+            <h3>{% trans "First priority" %}</h3>
+            <ul>
+              <li>{% trans "School/youth group - any region" %}</li>
+              <li>{% trans "Community group - any region" %}</li>
+              <li>{% trans "Indigenous group - any region" %}</li>
+              <li>{% trans "Municipal government" %}</li>
+              <li>{% trans "Public library" %}</li>
+              <li>{% trans "Large community restoration project" %}</li>
+            </ul>
+          </div>
+          <div class="order-guide-priority">
+            <h3>{% trans "Second priority" %}</h3>
+            <ul>
+              <li>{% trans "Ottawa Valley/Vallée de l’Outaouais - personal garden" %}</li>
+            </ul>
+          </div>
+          <div class="order-guide-priority">
+            <h3>{% trans "Third priority" %}</h3>
+            <ul>
+              <li>{% trans "Outside Ottawa Valley/Vallée de l’Outaouais - personal garden" %}</li>
+              <li>{% trans "Businesses" %}</li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <h2>{% trans "Substitutions" %}</h2>
+        <p>{% trans "Because we mail seeds based on priority and availability, we may not have all the seeds you requested by the time we fulfill your order. When you ordered, if you selected that you accept substitutions, our volunteers will proceed with substituting unavailable species with species that most closely match what you had originally ordered. If you have not selected that you want substitutions, our volunteers will only mail you seeds that are available at the moment we fulfill your order." %}</p>
+      </section>
+
+      <section>
+        <h2>{% trans "Maximum number of species" %}</h2>
+        <p>{% trans "If you are ordering for a personal project, you can order as many as 25 seed envelopes. There is no maximum for community, group, municipal or Indigenous projects. The approximate number of seeds contained in each seed envelope is available on each plant’s profile in the online catalogue, under Harvesting and Seed Sharing." %}</p>
+      </section>
+
+      <section>
+        <h2>{% trans "Instructions for winter sowing" %}</h2>
+        <p>{% trans "The large majority of native seeds must be winter sown in pots or jugs, and left outside for the winter. Starting them in pots or jugs is essential; scattering seeds directly on the ground or on unprepared soil (called direct sowing) will result in extremely low germination rates, if any. We appreciate you ordering the number of seed envelopes you know you can winter sow, so that our precious seeds do not go to waste." %}</p>
+      </section>
+
+      <section>
+        <h2>{% trans "Instructions for ordering seeds" %}</h2>
+        {% url 'search-plant-name' as catalogue_url %}
+        <p>{% blocktrans %}To order seeds, go to the <a href="{{ catalogue_url }}">main page of the catalogue</a>. To see what is available, select the Show plants that are available only box. Then proceed to select any of the filters in the left-hand menu (green boxes) according to the characteristics that you are looking for, and click on the plant picture to see more details about the plant.{% endblocktrans %}</p>
+        <p>{% trans "To ensure that the species you are ordering are native to your region, select your province using the Location filter in the left-hand menu. This will provide you with a list of available species that are native to your province." %}</p>
+        <p>{% trans "It is important to note that to be able to order plants, you must be on the catalogue landing page to add species to your cart. You can add plants to your cart by clicking on the green Add to cart button next to the name of each species. Our volunteers developing our ordering system will implement an “add to cart” function on each plant profile next year. Thank you for your understanding while we transition our ordering system." %}</p>
+      </section>
+    </article>
+  </main>
+{% endblock content %}
+
+{% block extracss %}
+  <style>
+    .order-guide-page {
+      padding: 2rem 1rem 3rem;
+      background: linear-gradient(180deg, #f4f9ef 0%, #fbf7ef 100%);
+    }
+
+    .order-guide {
+      max-width: 900px;
+      margin: 0 auto;
+      padding: clamp(1.25rem, 4vw, 2.5rem);
+      background: #fff;
+      border: 1px solid #d7e3ca;
+      border-radius: 12px;
+      box-shadow: 0 14px 34px rgba(42, 54, 32, 0.1);
+    }
+
+    .order-guide-intro {
+      display: block;
+      padding: 0;
+    }
+
+    .order-guide h1,
+    .order-guide h2,
+    .order-guide h3 {
+      color: #2d4a1a;
+    }
+
+    .order-guide h1 {
+      font-size: clamp(1.8rem, 4vw, 2.6rem);
+      font-weight: 700;
+    }
+
+    .order-guide h2 {
+      font-size: 1.4rem;
+      font-weight: 700;
+    }
+
+    .order-guide h3 {
+      font-size: 1.1rem;
+      font-weight: 700;
+    }
+
+    .order-guide section {
+      margin-top: 2rem;
+    }
+
+    .order-guide a {
+      color: #315d27;
+      text-decoration: underline;
+      overflow-wrap: anywhere;
+    }
+
+    .order-guide a:hover {
+      color: #fff;
+    }
+
+    .order-guide a:focus-visible {
+      outline: 3px solid #416228;
+      outline-offset: 3px;
+    }
+
+    .order-guide-donations {
+      padding: 1.25rem;
+      background: #f4f9ef;
+      border-left: 4px solid #6b8d4e;
+      border-radius: 4px;
+    }
+
+    .order-guide-donations p:last-child,
+    .order-guide-priority ul {
+      margin-bottom: 0;
+    }
+
+    .order-guide-priorities {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+      gap: 1rem;
+    }
+
+    .order-guide-priority {
+      padding: 1rem;
+      background: #f8faf5;
+      border: 1px solid #d7e3ca;
+      border-radius: 8px;
+    }
+
+    .order-guide-priority li + li {
+      margin-top: 0.35rem;
+    }
+  </style>
+{% endblock extracss %}

@@ -31,6 +31,27 @@ from project.models import (
 )
 
 
+class HowToOrderSeedsPageTest(TestCase):
+    def test_page_renders_ordering_instructions_and_links(self):
+        with override("en"):
+            response = self.client.get(reverse("how-to-order-seeds"))
+            catalogue_url = reverse("search-plant-name")
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "<h1>How to order free seeds</h1>", html=True)
+        self.assertContains(response, "<h2>Order of priority</h2>", html=True)
+        self.assertContains(
+            response, "<li>School/youth group - any region</li>", html=True
+        )
+        self.assertContains(response, f'href="{catalogue_url}"')
+        self.assertContains(
+            response, 'href="mailto:catalogue@wildflowerseedlibrary.ca"'
+        )
+        self.assertContains(
+            response, 'href="https://wildflowerseedlibrary.ca/donations/donate"'
+        )
+
+
 class SearchPlantNameTest(TestCase):
     def setUp(self):
         self.client = Client()

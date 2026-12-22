@@ -851,6 +851,11 @@ urlpatterns += i18n_patterns(
 
 
 urlpatterns += i18n_patterns(
+    path(
+        _("how-to-order-seeds/"),
+        views.how_to_order_seeds,
+        name="how-to-order-seeds",
+    ),
     # Customer & Shopping Cart URLs
     path(
         _("create-customer/"),
