@@ -1,3 +1,4 @@
+import re
 from unittest.mock import patch
 
 from django.contrib.auth.models import Group
@@ -165,6 +166,107 @@ class OrderApplicationFilterTests(TestCase):
             if call.args[0][0] == ["No", "Plant", "Quantity"]
         )
         self.assertEqual([row[1] for row in item_rows[1:]], expected_names)
+
+    @staticmethod
+    def pdf_pages(pdf):
+        return re.findall(rb"\bstream\r?\n(.*?)\r?\nendstream", pdf, re.DOTALL)
+
+    def assert_header_in_top_margin(self, page, order_id):
+        pattern = (
+            rb"1 0 0 1 [\d.]+ ([\d.]+) Tm \(Order #"
+            + str(order_id).encode()
+            + rb"\) Tj"
+        )
+        match = re.search(pattern, page)
+        self.assertIsNotNone(match)
+        self.assertGreater(float(match.group(1)), 762)
+        self.assertLess(float(match.group(1)), 792)
+
+    def test_single_order_pdf_has_id_on_continuation_pages_only(self):
+        self.garden_order.customer_note = "Long order note. " * 3000
+        with patch("reportlab.rl_config.pageCompression", 0):
+            pdf = utils.order_to_pdf(self.garden_order)
+
+        pages = self.pdf_pages(pdf)
+        header = f"(Order #{self.garden_order.pk})".encode()
+        self.assertGreater(len(pages), 1)
+        self.assertIn(f"(Order #{self.garden_order.pk} Details)".encode(), pages[0])
+        self.assertNotIn(header, pages[0])
+        for page in pages[1:]:
+            self.assertIn(header, page)
+            self.assert_header_in_top_margin(page, self.garden_order.pk)
+
+    def test_detail_pdf_has_header_on_second_page_of_item_table(self):
+        order = Order.objects.create(pk=131, customer=self.garden_order.customer)
+        plants = PlantProfile.objects.bulk_create(
+            [
+                PlantProfile(latin_name=f"PDF plant {i}", english_name=f"Plant {i}")
+                for i in range(40)
+            ]
+        )
+        OrderItem.objects.bulk_create(
+            [
+                OrderItem(order=order, plant_profile=plant, quantity=1)
+                for plant in plants
+            ]
+        )
+        with override("en"), patch("reportlab.rl_config.pageCompression", 0):
+            response = self.client.get(reverse("admin-order-detail-pdf", args=[131]))
+
+        self.assertEqual(response.status_code, 200)
+        pages = self.pdf_pages(response.content)
+        self.assertEqual(len(pages), 2)
+        self.assertNotIn(b"(Order #131)", pages[0])
+        self.assertIn(b"(Order #131)", pages[1])
+        self.assert_header_in_top_margin(pages[1], 131)
+
+    def test_combined_pdf_headers_follow_each_order_across_page_breaks(self):
+        first = self.garden_order
+        first.customer_note = "Long order note. " * 3000
+        second = self.school_order
+        third = Order.objects.create(customer=first.customer)
+        fourth = Order.objects.create(customer=second.customer)
+        plants = PlantProfile.objects.bulk_create(
+            [
+                PlantProfile(latin_name=f"PDF plant {i}", english_name=f"Plant {i}")
+                for i in range(90)
+            ]
+        )
+        OrderItem.objects.bulk_create(
+            [
+                OrderItem(order=third, plant_profile=plant, quantity=1)
+                for plant in plants
+            ]
+        )
+        orders = [first, second, third, fourth]
+
+        with patch("reportlab.rl_config.pageCompression", 0):
+            pdf = utils.render_many_orders_to_pdf(orders)
+
+        pages = self.pdf_pages(pdf)
+        starts = [
+            next(
+                index
+                for index, page in enumerate(pages)
+                if f"(Order #{order.pk} Details)".encode() in page
+            )
+            for order in orders
+        ]
+        self.assertEqual(starts, sorted(starts))
+        ends = starts[1:] + [len(pages)]
+        self.assertGreater(ends[0] - starts[0], 1)
+        self.assertEqual(ends[1] - starts[1], 1)
+        self.assertGreater(ends[2] - starts[2], 1)
+        self.assertEqual(ends[3] - starts[3], 1)
+        for order, start, end in zip(orders, starts, ends):
+            for index in range(start, end):
+                for candidate in orders:
+                    header = f"(Order #{candidate.pk})".encode()
+                    if candidate == order and index > start:
+                        self.assertIn(header, pages[index])
+                        self.assert_header_in_top_margin(pages[index], order.pk)
+                    else:
+                        self.assertNotIn(header, pages[index])
 
 
 class OrderNumberFilterTests(TestCase):

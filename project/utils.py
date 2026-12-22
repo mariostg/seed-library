@@ -26,6 +26,7 @@ from reportlab.platypus import (
     Table,
     TableStyle,
 )
+from reportlab.platypus.doctemplate import ActionFlowable
 
 from project.models import Order, PlantImage, PlantProfile, ProjectUser
 
@@ -678,6 +679,35 @@ def clear_session(request):
 # ============================================================================
 # Order management utilities
 # ============================================================================
+class _OrderTitle(Paragraph):
+    def __init__(self, order_id, style):
+        super().__init__(f"Order #{order_id} Details", style)
+        self.order_id = order_id
+
+    def draw(self):
+        # Set the order only when its title actually fits on the page.
+        self.canv._current_order_id = self.order_id
+        super().draw()
+
+
+class _EndOrder(ActionFlowable):
+    def apply(self, doc):
+        doc.canv._current_order_id = None
+
+
+def _draw_order_continuation_header(canvas, doc):
+    order_id = getattr(canvas, "_current_order_id", None)
+    if order_id is not None:
+        canvas.saveState()
+        canvas.setFont("Helvetica-Bold", 9)
+        canvas.drawRightString(
+            doc.pagesize[0] - doc.rightMargin,
+            doc.pagesize[1] - 18,
+            f"Order #{order_id}",
+        )
+        canvas.restoreState()
+
+
 def order_to_pdf(
     order: Order,
     generated_by: ProjectUser | None = None,
@@ -702,7 +732,7 @@ def order_to_pdf(
 
     def _append_order_elements(target_elements, target_styles):
         # Order title
-        title = Paragraph(f"Order #{order.id} Details", target_styles["Title"])
+        title = _OrderTitle(order.id, target_styles["Title"])
         target_elements.append(title)
 
         # Code 128 of the bare order ID, for scanners in record mode
@@ -824,6 +854,8 @@ def order_to_pdf(
             )
             target_elements.append(Paragraph("Yes", target_styles["Normal"]))
 
+        target_elements.append(_EndOrder())
+
     if elements is None:
         buffer = BytesIO()
         doc = SimpleDocTemplate(
@@ -837,7 +869,7 @@ def order_to_pdf(
         elements = []
         styles = getSampleStyleSheet()
         _append_order_elements(elements, styles)
-        doc.build(elements)
+        doc.build(elements, onLaterPages=_draw_order_continuation_header)
         if generated_by is not None:
             mark_orders_pdf_generated([order], generated_by=generated_by)
         pdf = buffer.getvalue()
@@ -896,7 +928,7 @@ def render_many_orders_to_pdf(
             styles=styles,
             add_page_break=index < len(orders) - 1,
         )
-    doc.build(elements)
+    doc.build(elements, onLaterPages=_draw_order_continuation_header)
 
     if generated_by is not None:
         mark_orders_pdf_generated(orders, generated_by=generated_by)
