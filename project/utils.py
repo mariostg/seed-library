@@ -216,7 +216,10 @@ def stratification_need(plant: PlantProfile):
     if plant.stratification_detail:
         stratification_detail = plant.stratification_detail
 
-    if plant.stratification_duration.stratification_duration:
+    if (
+        plant.stratification_duration
+        and plant.stratification_duration.stratification_duration
+    ):
         stratification_duration = plant.stratification_duration.__str__()
 
     if stratification_detail and stratification_duration:
@@ -1158,12 +1161,13 @@ def send_order_shipped_email(order):
         raise
 
 
-def send_donation_thank_you_email(order):
+def send_donation_thank_you_email(order, donation=None):
     """
     Send thank you email for a donation.
 
     Args:
-        order: Order object with donation_amount > 0
+        order: Order object associated with the donation
+        donation: Payment record, when the triggering payment is known
 
     Returns:
         Boolean indicating success
@@ -1172,11 +1176,12 @@ def send_donation_thank_you_email(order):
     from django.template.loader import render_to_string
     from django.utils.translation import gettext as _
 
-    if order.donation_amount <= 0:
+    donation_amount = donation.amount if donation is not None else order.donation_amount
+    if donation_amount <= 0:
         logger.debug(
             "Skipping donation email for Order #%s: donation_amount is %s",
             order.id,
-            order.donation_amount,
+            donation_amount,
         )
         return False
 
@@ -1184,14 +1189,17 @@ def send_donation_thank_you_email(order):
         logger.debug(
             "Preparing donation thank you email for Order #%s (Amount: $%s)",
             order.id,
-            order.donation_amount,
+            donation_amount,
         )
 
         # Prepare email context
         context = {
             "order": order,
             "customer": order.customer,
-            "donation_amount": order.donation_amount,
+            "donor_name": order.customer.first_name,
+            "donation_amount": donation_amount,
+            "donation_currency": donation.currency if donation is not None else None,
+            "paid_at": donation.paid_at if donation is not None else None,
         }
 
         # Render email templates
@@ -1218,14 +1226,14 @@ def send_donation_thank_you_email(order):
         logger.info(
             "Sending donation thank you email for Order #%s ($%s) to %s",
             order.id,
-            order.donation_amount,
+            donation_amount,
             order.customer.email,
         )
         email.send(fail_silently=False)
         logger.info(
             "Donation thank you email sent successfully for Order #%s (Amount: $%s)",
             order.id,
-            order.donation_amount,
+            donation_amount,
         )
         return True
 
@@ -1252,15 +1260,20 @@ def send_donation_receipt_email(donation):
         return False
 
     try:
-        context = {"donation": donation}
+        context = {
+            "donor_name": donation.donor_name,
+            "donation_amount": donation.amount,
+            "donation_currency": donation.currency,
+            "paid_at": donation.paid_at,
+        }
         email = EmailMultiAlternatives(
             subject=_("Thank You for Your Donation!"),
-            body=render_to_string("project/emails/donation_receipt.txt", context),
+            body=render_to_string("project/emails/donation_thank_you.txt", context),
             from_email=None,
             to=[donation.donor_email],
         )
         email.attach_alternative(
-            render_to_string("project/emails/donation_receipt.html", context),
+            render_to_string("project/emails/donation_thank_you.html", context),
             "text/html",
         )
         email.send(fail_silently=False)

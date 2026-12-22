@@ -1,9 +1,106 @@
+from datetime import datetime
+from decimal import Decimal
 from unittest.mock import patch
 
-from django.test import TransactionTestCase
+from django.core import mail
+from django.test import TestCase, TransactionTestCase, override_settings
+from django.utils import timezone
+from django.utils.translation import override
 
 from project import utils
-from project.models import Customer, PlantProfile, ShoppingCart
+from project.models import Customer, Donation, Order, PlantProfile, ShoppingCart
+from project.tasks import send_donation_receipt_task, send_donation_thank_you_task
+
+
+@override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+class DonationThankYouEmailTests(TestCase):
+    def test_standalone_donation_uses_thank_you_and_retains_payment_details(self):
+        donation = Donation.objects.create(
+            amount=Decimal("25.00"),
+            currency="cad",
+            donor_name="Alice & Bob",
+            donor_email="donor@example.com",
+            paid_at=datetime(2026, 1, 15, 12, 0, tzinfo=timezone.UTC),
+        )
+        with override("en"):
+            self.assertTrue(send_donation_receipt_task.run(donation.pk))
+        self.assertEqual(len(mail.outbox), 1)
+        email = mail.outbox[0]
+        self.assertEqual(email.to, ["donor@example.com"])
+        html = email.alternatives[0].content
+        self.assertIn("Dear Alice & Bob,", email.body)
+        self.assertIn("Dear Alice &amp; Bob,", html)
+        for content in (email.body, html):
+            self.assertIn("Thank you very much for your gift", content)
+            self.assertIn("Donation Amount: 25.00 CAD", content)
+            self.assertIn("Date: January 15, 2026", content)
+
+    def test_order_donation_uses_the_specific_payment_details(self):
+        customer = Customer.objects.create(
+            first_name="Jamie",
+            last_name="Donor",
+            email="jamie@example.com",
+            address="1 Main St",
+            city="Ottawa",
+            province="ON",
+            postal_code="A1A 1A1",
+        )
+        order = Order.objects.create(
+            customer=customer, donation_amount=Decimal("30.00")
+        )
+        donation = Donation.objects.create(
+            order=order,
+            amount=Decimal("15.00"),
+            currency="cad",
+            paid_at=datetime(2026, 1, 15, 12, 0, tzinfo=timezone.UTC),
+        )
+        Donation.objects.create(
+            order=order,
+            amount=Decimal("30.00"),
+            currency="usd",
+            paid_at=datetime(2026, 2, 15, 12, 0, tzinfo=timezone.UTC),
+        )
+        with override("en"):
+            self.assertTrue(send_donation_thank_you_task.run(order.pk, donation.pk))
+        self.assertEqual(len(mail.outbox), 1)
+        email = mail.outbox[0]
+        self.assertEqual(email.to, ["jamie@example.com"])
+        for content in (email.body, email.alternatives[0].content):
+            self.assertIn("Dear Jamie,", content)
+            self.assertIn("Thank you very much for your gift", content)
+            self.assertIn("Donation Amount: 15.00 CAD", content)
+            self.assertIn("Date: January 15, 2026", content)
+            self.assertNotIn("30.00 USD", content)
+
+        with override("en"):
+            self.assertTrue(send_donation_thank_you_task.run(order.pk))
+        for content in (mail.outbox[1].body, mail.outbox[1].alternatives[0].content):
+            self.assertIn("Donation Amount: 30.00", content)
+            self.assertNotIn("Date:", content)
+            self.assertNotIn("USD", content)
+
+        other_order = Order.objects.create(customer=customer)
+        with self.assertRaises(Donation.DoesNotExist):
+            send_donation_thank_you_task.run(other_order.pk, donation.pk)
+        self.assertEqual(len(mail.outbox), 2)
+
+    def test_missing_donor_name_and_payment_date_are_not_rendered(self):
+        donation = Donation.objects.create(
+            amount=Decimal("5.00"), currency="", donor_email="anonymous@example.com"
+        )
+        with override("en"):
+            self.assertTrue(send_donation_receipt_task.run(donation.pk))
+        for content in (mail.outbox[0].body, mail.outbox[0].alternatives[0].content):
+            self.assertIn("Thank you very much for your gift", content)
+            self.assertIn("Donation Amount: 5.00", content)
+            self.assertNotIn("CAD", content)
+            self.assertNotIn("Dear ,", content)
+            self.assertNotIn("Date:", content)
+
+    def test_standalone_donation_without_email_is_not_sent(self):
+        donation = Donation.objects.create(amount=Decimal("5.00"))
+        self.assertFalse(send_donation_receipt_task.run(donation.pk))
+        self.assertEqual(len(mail.outbox), 0)
 
 
 class OrderCeleryEnqueueTests(TransactionTestCase):

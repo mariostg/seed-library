@@ -83,11 +83,15 @@
         <p>{% trans "Your generosity means the world to us" %}</p>
       </div>
 
-      <p>{% blocktrans with name=order.customer.first_name %}Dear {{ name }},{% endblocktrans %}</p>
+      {% if donor_name %}<p>{% blocktrans with name=donor_name %}Dear {{ name }},{% endblocktrans %}</p>{% endif %}
 
       <p>
         Thank you very much for your gift to the Ottawa Wildflower Seed Library! Your donation will help us continue to provide free native seeds and plants to communities.
       </p>
+      {% if donation_amount != None %}
+        <p>{% blocktrans with amount=donation_amount %}Donation Amount: $ {{ amount }}{% endblocktrans %}{% if donation_currency %} {{ donation_currency|upper }}{% endif %}</p>
+      {% endif %}
+      {% if paid_at %}<p>{% blocktrans with date=paid_at|date:"F j, Y" %}Date: {{ date }}{% endblocktrans %}</p>{% endif %}
       <p style="text-align: center; font-weight: bold;">Help us continue to maintain habitat corridors for our wildlife – donate your native wildflower seeds!</p>
 
       <p>Because of donors like you, since 2020, over 15,000 community projects, schools and individuals have received free native seeds in Ontario, Québec, New Brunswick, and Nova Scotia. <em>Over 80 cents of your donated dollar goes directly to the cost of postage – which leapt from $1.07 when we started in 2020 to a projected $2 in 2027.</em></p>

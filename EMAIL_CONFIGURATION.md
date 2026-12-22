@@ -90,7 +90,11 @@ Common SMTP combinations:
 
 - After creating the order and items, it schedules Celery tasks using `transaction.on_commit(...)`:
   - `send_order_confirmation_task.delay(order.id)` — enqueues order confirmation email
-  - `send_donation_thank_you_task.delay(order.id)` — enqueues donation email (only if donation_amount > 0)
+
+- After a successful Stripe payment, the webhook queues `send_donation_thank_you_task`
+  for an order donation or `send_donation_receipt_task` for a standalone donation.
+  Both use the donation thank-you templates. The order task receives the payment ID
+  so it can include the details of the payment that triggered it.
 
 - The Celery tasks are defined in `project/tasks.py` and send emails by calling the helpers in `project/utils.py`.
 
@@ -104,6 +108,8 @@ Located in `project/templates/project/emails/`:
 - `order_confirmation.txt` (plain text)
 - `donation_thank_you.html` (HTML)
 - `donation_thank_you.txt` (plain text)
+
+The donation templates include the amount and, when available, the currency and payment date.
 
 ## Testing
 

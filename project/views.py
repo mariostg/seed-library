@@ -4788,7 +4788,7 @@ def stripe_webhook(request):
                 if donation.order_id:
                     from project.tasks import send_donation_thank_you_task
 
-                    send_donation_thank_you_task.delay(donation.order_id)
+                    send_donation_thank_you_task.delay(donation.order_id, donation.id)
                 else:
                     send_donation_receipt_task.delay(donation.id)
         if webhook_event.processing_error:

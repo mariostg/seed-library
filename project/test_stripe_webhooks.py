@@ -163,7 +163,7 @@ class StripeWebhookTest(TestCase):
         self.assertEqual(donation.donor_email, "jamie@example.com")
         self.assertIn("12 Garden Road", donation.donor_address)
         self.assertEqual(order.donation_amount, Decimal("15.00"))
-        mock_thank_you_task.assert_called_once_with(order.id)
+        mock_thank_you_task.assert_called_once_with(order.id, donation.id)
 
     @override_settings(STRIPE_WEBHOOK_SECRET="whsec_test")
     @patch("project.tasks.send_donation_thank_you_task.delay")

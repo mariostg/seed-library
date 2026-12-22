@@ -27,6 +27,7 @@ from project.models import (
     PlantProfile,
     ProjectUser,
     ShoppingCart,
+    StratificationDuration,
 )
 
 
@@ -136,6 +137,61 @@ class SearchPlantNameTest(TestCase):
         self.assertIn("page_obj", response.context)
         self.assertEqual(response.context["url_name"], "index")
         self.assertEqual(response.context["title"], "Plant Profile Filter")
+
+
+class PlantLabelPdfTest(TestCase):
+    def test_stratification_need_handles_missing_and_existing_durations(self):
+        cases = [
+            (None, "", False, None),
+            (None, "Cold moist", False, "Cold moist"),
+            (StratificationDuration(stratification_duration=None), "", False, None),
+            (StratificationDuration(stratification_duration=0), "", False, None),
+            (
+                StratificationDuration(stratification_duration=60),
+                "",
+                False,
+                "Stratify for 60 days",
+            ),
+            (
+                StratificationDuration(stratification_duration=60),
+                "Cold moist",
+                False,
+                "Cold moist 60 days",
+            ),
+            (None, "", True, "Stratify for 2 years"),
+            (
+                StratificationDuration(stratification_duration=60),
+                "Cold moist",
+                True,
+                "Stratify for 2 years",
+            ),
+        ]
+        with override("en"):
+            for duration, detail, double_dormancy, expected in cases:
+                with self.subTest(
+                    duration=duration and duration.stratification_duration,
+                    detail=detail,
+                    double_dormancy=double_dormancy,
+                ):
+                    plant = PlantProfile(
+                        latin_name="Test plant",
+                        stratification_duration=duration,
+                        stratification_detail=detail,
+                        double_dormancy=double_dormancy,
+                    )
+                    self.assertEqual(utils.stratification_need(plant), expected)
+
+    def test_seed_envelope_pdf_with_no_stratification_duration(self):
+        plant = PlantProfile.objects.create(
+            latin_name="Test plant", english_name="Test plant"
+        )
+        with override("en"), patch("reportlab.rl_config.pageCompression", 0):
+            response = self.client.get(reverse("plant-label-pdf", args=[plant.pk]))
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response["Content-Type"], "application/pdf")
+        pdf = b"".join(response.streaming_content)
+        self.assertTrue(pdf.startswith(b"%PDF"))
+        self.assertIn(b"(Sow anytime)", pdf)
 
 
 class DonationViewsTest(TestCase):

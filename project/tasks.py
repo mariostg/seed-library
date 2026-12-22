@@ -127,11 +127,14 @@ def send_order_shipped_task(order_id):
 
 
 @shared_task
-def send_donation_thank_you_task(order_id):
+def send_donation_thank_you_task(order_id, donation_id=None):
     try:
         order = Order.objects.select_related("customer").get(id=order_id)
     except ObjectDoesNotExist:
         return False
+    if donation_id is not None:
+        donation = Donation.objects.get(id=donation_id, order_id=order_id)
+        return send_donation_thank_you_email(order, donation=donation)
     return send_donation_thank_you_email(order)
 
 
