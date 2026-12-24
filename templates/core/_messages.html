@@ -8,10 +8,26 @@
 {% endif %}
 <!-- is shop is open, display message indicating so-->
 {% if request.library_settings.is_shop_open %}
-  <div class="container alert alert--info">
-    <div class="alert__message">
-      {% trans "The shop is currently open for online orders! " %}
+  <style>
+    .shop-open-message {
+      padding: 1.25rem;
+      background: #f4f9ef;
+      border-left: 4px solid #6b8d4e;
+      border-radius: 4px;
+      max-width: 800px;
+      margin: 0 auto;
+      text-align: center;
+    }
+    .shop-open-message h2 {
+      color: #2d4a1a;
+    }
+  </style>
+  <div class="shop-open-message">
+    <h2>{% trans "The shop is currently open for online orders! " %}</h2>
+    <p>
       <a href='{% url 'how-to-order-seeds' %}'> {% trans "Learn more" %}</a>
-    </div>
+      or  <a href='{% url 'shopping-cart' %}'>{% trans "place an order now" %}</a>.
+    </p>
   </div>
+
 {% endif %}
