@@ -2,7 +2,12 @@ from django.db.models import QuerySet
 from django.test import TestCase
 
 from project.filters import PlantProfileFilter
-from project.models import NonNativeSpecies, PlantProfile, StratificationDuration
+from project.models import (
+    Ecozone,
+    NonNativeSpecies,
+    PlantProfile,
+    StratificationDuration,
+)
 
 
 class TestPlantProfileFilter(TestCase):
@@ -81,3 +86,21 @@ class TestPlantProfileFilter(TestCase):
         )
 
         self.assertNotIn(native_alternative, filtered)
+
+    def test_dynamic_ecozones_filter_combines_selected_zones(self):
+        first = Ecozone.objects.create(ecozone="First")
+        second = Ecozone.objects.create(ecozone="Second")
+        matching = PlantProfile.objects.create(latin_name="Matching plant")
+        partial = PlantProfile.objects.create(latin_name="Partial plant")
+        matching.ecozones.add(first, second)
+        partial.ecozones.add(first)
+
+        plant_filter = PlantProfileFilter(
+            {
+                f"ecozone_{first.pk}": str(first.pk),
+                f"ecozone_{second.pk}": str(second.pk),
+            },
+            queryset=self.queryset,
+        )
+
+        self.assertQuerySetEqual(plant_filter.qs, [matching])

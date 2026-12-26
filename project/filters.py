@@ -284,10 +284,13 @@ class PlantProfileFilter(django_filters.FilterSet):
         super().__init__(*args, **kwargs)
         # Build ecozone filters at runtime to avoid DB access during module import.
         for ecozone in models.Ecozone.objects.all():
-            self.filters.setdefault(
-                f"ecozone_{ecozone.id}",
-                django_filters.CharFilter(method="filter_ecozones"),
+            name = f"ecozone_{ecozone.id}"
+            ecozone_filter = django_filters.CharFilter(
+                field_name=name, method="filter_ecozones"
             )
+            ecozone_filter.model = self.queryset.model
+            ecozone_filter.parent = self
+            self.filters.setdefault(name, ecozone_filter)
 
     # Admin Filters
     is_draft = django_filters.CharFilter(

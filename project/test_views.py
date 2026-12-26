@@ -20,6 +20,7 @@ from project import views as project_views
 from project.models import (
     Customer,
     Donation,
+    Ecozone,
     LibrarySetting,
     Order,
     OrderSeedApplication,
@@ -152,6 +153,21 @@ class SearchPlantNameTest(TestCase):
         response = self.client.get(self.search_url, headers={"hx-request": "true"})
         self.assertEqual(response.status_code, 200)
         self.assertTemplateUsed(response, "project/plant-search-results.html")
+
+    def test_ecozone_search_filters_normal_and_htmx_requests(self):
+        ecozone = Ecozone.objects.create(ecozone="Test zone")
+        self.plant1.ecozones.add(ecozone)
+        for headers in ({}, {"hx-request": "true"}):
+            with self.subTest(headers=headers):
+                response = self.client.get(
+                    self.search_url,
+                    {f"ecozone_{ecozone.pk}": ecozone.pk},
+                    headers=headers,
+                )
+                self.assertEqual(response.status_code, 200)
+                self.assertEqual(
+                    list(response.context["page_obj"].object_list), [self.plant1]
+                )
 
     def test_context_contains_required_data(self):
         response = self.client.get(self.search_url)
