@@ -29,7 +29,7 @@ from django.utils.dateparse import parse_date
 from django.utils.html import format_html
 from django.utils.translation import gettext as _
 from django.views.decorators.csrf import csrf_exempt
-from django.views.decorators.http import require_POST
+from django.views.decorators.http import require_http_methods, require_POST
 from kombu.exceptions import OperationalError
 from reportlab.lib.colors import black, red
 from reportlab.lib.pagesizes import landscape, letter
@@ -5266,6 +5266,15 @@ def admin_plant_narrative_delete(request, pk):
     return render(request, "core/delete-object.html", context)
 
 
+def _queue_order_shipped_notification(pk):
+    try:
+        send_order_shipped_task.delay(pk)
+    except (OperationalError, OSError):
+        logger.exception("Could not queue shipping notification for order %s", pk)
+        return False
+    return True
+
+
 @group_required("Shop Manager")
 @require_POST
 def admin_order_confirm_shipped(request, pk):
@@ -5283,12 +5292,7 @@ def admin_order_confirm_shipped(request, pk):
         else:
 
             def queue_notification():
-                try:
-                    send_order_shipped_task.delay(pk)
-                except (OperationalError, OSError):
-                    logger.exception(
-                        "Could not queue shipping notification for order %s", pk
-                    )
+                if not _queue_order_shipped_notification(pk):
                     messages.error(
                         request,
                         _(
@@ -5303,6 +5307,61 @@ def admin_order_confirm_shipped(request, pk):
                     )
 
             transaction.on_commit(queue_notification)
+    return redirect("admin-order-management-page")
+
+
+@group_required("Shop Manager")
+@require_http_methods(["GET", "POST"])
+def admin_orders_confirm_shipped(request):
+    """Confirm and ship all currently completed orders."""
+    completed_orders = models.Order.objects.filter(status="completed")
+    if request.method == "GET":
+        return render(
+            request,
+            "project/admin/admin-orders-confirm-shipped.html",
+            {"completed_count": completed_orders.count()},
+        )
+
+    with transaction.atomic():
+        shipped_ids = []
+        order_ids = list(completed_orders.order_by("pk").values_list("pk", flat=True))
+        for pk in order_ids:
+            if models.Order.objects.filter(pk=pk, status="completed").update(
+                status="shipped"
+            ):
+                shipped_ids.append(pk)
+
+        if shipped_ids:
+
+            def queue_notifications():
+                failed_ids = [
+                    pk
+                    for pk in shipped_ids
+                    if not _queue_order_shipped_notification(pk)
+                ]
+                messages.success(
+                    request,
+                    _(
+                        "Orders marked as shipped: %(count)s. Shipping notifications queued: %(queued)s."
+                    )
+                    % {
+                        "count": len(shipped_ids),
+                        "queued": len(shipped_ids) - len(failed_ids),
+                    },
+                )
+                if failed_ids:
+                    messages.error(
+                        request,
+                        _(
+                            "Shipping notifications could not be queued for orders: %(orders)s. Please notify these customers manually."
+                        )
+                        % {"orders": ", ".join(map(str, failed_ids))},
+                    )
+
+            transaction.on_commit(queue_notifications)
+        else:
+            messages.warning(request, _("There are no completed orders to ship."))
+
     return redirect("admin-order-management-page")
 
 

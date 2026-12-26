@@ -43,6 +43,7 @@ class OrderShippingTests(TestCase):
         OrderItem.objects.create(order=self.order, plant_profile=plant, quantity=2)
         with override("en"):
             self.url = reverse("admin-order-confirm-shipped", args=[self.order.pk])
+            self.bulk_url = reverse("admin-orders-confirm-shipped")
             self.cancel_url = reverse("admin-order-cancel", args=[self.order.pk])
             self.management_url = reverse("admin-order-management-page")
 
@@ -209,6 +210,98 @@ class OrderShippingTests(TestCase):
             response, reverse("admin-order-confirm-shipped", args=[other.pk])
         )
         self.assertContains(response, 'name="csrfmiddlewaretoken"')
+
+    @patch("project.views.send_order_shipped_task.delay")
+    def test_bulk_confirmation_page_is_read_only_and_explains_scope(self, delay):
+        response = self.client.get(self.management_url)
+        self.assertContains(response, self.bulk_url)
+        response = self.client.get(self.bulk_url)
+        self.assertContains(response, "currently 1 completed order")
+        self.assertContains(response, "regardless of filters or pages")
+        self.assertContains(response, 'name="csrfmiddlewaretoken"')
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "completed")
+        delay.assert_not_called()
+
+    @patch("project.views.send_order_shipped_task.delay")
+    def test_bulk_ships_all_completed_once_and_leaves_other_statuses(self, delay):
+        completed = [
+            Order.objects.create(customer=self.customer, status="completed")
+            for _ in range(21)
+        ]
+        other_orders = [
+            Order.objects.create(customer=self.customer, status=status)
+            for status in ("processing", "shipped", "cancelled")
+        ]
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(self.bulk_url)
+            self.client.post(self.bulk_url)
+            delay.assert_not_called()
+        self.assertRedirects(
+            response, self.management_url, fetch_redirect_response=False
+        )
+        expected_ids = {self.order.pk, *(order.pk for order in completed)}
+        self.assertEqual(
+            set(
+                Order.objects.filter(pk__in=expected_ids, status="shipped").values_list(
+                    "pk", flat=True
+                )
+            ),
+            expected_ids,
+        )
+        self.assertEqual({call.args[0] for call in delay.call_args_list}, expected_ids)
+        self.assertEqual(delay.call_count, len(expected_ids))
+        for order, status in zip(other_orders, ("processing", "shipped", "cancelled")):
+            order.refresh_from_db()
+            self.assertEqual(order.status, status)
+        messages = [str(message) for message in response.wsgi_request._messages]
+        self.assertTrue(
+            any("Orders marked as shipped: 22" in message for message in messages)
+        )
+
+    @patch("project.views.send_order_shipped_task.delay")
+    def test_bulk_shipping_reports_failed_notifications_and_continues(self, delay):
+        other = Order.objects.create(customer=self.customer, status="completed")
+        delay.side_effect = [OperationalError("broker unavailable"), None]
+        with self.captureOnCommitCallbacks(execute=True):
+            response = self.client.post(self.bulk_url)
+        self.order.refresh_from_db()
+        other.refresh_from_db()
+        self.assertEqual((self.order.status, other.status), ("shipped", "shipped"))
+        self.assertEqual(delay.call_count, 2)
+        messages = [str(message) for message in response.wsgi_request._messages]
+        self.assertTrue(
+            any("notifications queued: 1" in message for message in messages)
+        )
+        self.assertTrue(
+            any(
+                str(self.order.pk) in message and "manually" in message
+                for message in messages
+            )
+        )
+
+    @patch("project.views.send_order_shipped_task.delay")
+    def test_bulk_shipping_rollback_does_not_queue_notifications(self, delay):
+        with self.captureOnCommitCallbacks(execute=True):
+            with self.assertRaisesMessage(ValueError, "rollback"):
+                with transaction.atomic():
+                    self.client.post(self.bulk_url)
+                    raise ValueError("rollback")
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "completed")
+        delay.assert_not_called()
+
+    def test_bulk_shipping_requires_shop_manager_and_csrf(self):
+        client = Client(enforce_csrf_checks=True)
+        client.force_login(ProjectUser.objects.get(username="shipping-manager"))
+        self.assertNotEqual(client.post(self.bulk_url).status_code, 200)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "completed")
+        self.client.force_login(ProjectUser.objects.create_user(username="bulk-other"))
+        self.assertNotEqual(self.client.get(self.bulk_url).status_code, 200)
+        self.assertNotEqual(self.client.post(self.bulk_url).status_code, 200)
+        self.order.refresh_from_db()
+        self.assertEqual(self.order.status, "completed")
 
     def test_task_sends_nonempty_text_and_html_shipping_email(self):
         self.order.status = "shipped"

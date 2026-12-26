@@ -36,6 +36,11 @@
         <li>
           <a class="tooltip info" href="{% url 'admin-order-list-generated-pdfs' %}">{% trans "Generated PDFs" %} <span class="tooltiptext">{% trans "View all generated PDFs of orders." %}</span></a>
         </li>
+        {% if request.user.is_shop_manager %}
+          <li>
+            <a href="{% url 'admin-orders-confirm-shipped' %}">{% trans "Confirm all completed orders as shipped" %}</a>
+          </li>
+        {% endif %}
       </ul>
     </nav>
     <div>
