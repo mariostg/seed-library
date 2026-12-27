@@ -57,6 +57,7 @@ CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", "redis://localhost:6379/
 CELERY_RESULT_BACKEND = os.environ.get(
     "CELERY_RESULT_BACKEND", "redis://localhost:6379/0"
 )
+CELERY_TASK_DEFAULT_QUEUE = os.environ.get("CELERY_TASK_DEFAULT_QUEUE", "celery")
 ```
 
 ### 2. Environment Variables (Recommended)
@@ -76,7 +77,17 @@ DEFAULT_FROM_EMAIL=noreply@example.com
 DEFAULT_BCC_EMAIL=ops@example.com
 CELERY_BROKER_URL=redis://localhost:6379/0
 CELERY_RESULT_BACKEND=redis://localhost:6379/0
+CELERY_TASK_DEFAULT_QUEUE=site_production
 ```
+
+Use a different `CELERY_TASK_DEFAULT_QUEUE` for every installation that shares
+a broker. Set the same value for that site's web processes, workers, and Celery
+beat; use a different value for every other site. If unset, the queue remains
+`celery` for backward compatibility, so sharing a broker with another
+installation using the default queue is unsafe. Do not start workers with
+`-Q celery` or other explicit queue options that bypass the intended queue.
+Queue names separate routing, not access control; use broker access controls
+or separate brokers when security isolation is required.
 
 Common SMTP combinations:
 
@@ -187,6 +198,29 @@ If you prefer not to run a worker, you can still test email rendering by calling
   - If local works but production fails, suspect network/provider restrictions in production before credentials.
 
 - Emails not sent: check Django logs, Celery worker logs, and SMTP provider errors. Use console backend for local inspection.
+
+### Tasks consumed by another site
+
+If two installations use the same broker and queue, either site's worker can
+consume the other's jobs using the wrong database and code. Check each worker's
+journal for received tasks, failures, and `succeeded: False`, and verify its
+working directory, broker, and queue. A successful Celery task returning
+`False` is not proof that an email was sent. Missing orders and donations now
+raise task errors with their IDs instead of returning `False`.
+
+To isolate existing installations, schedule a maintenance window: pause task
+producers (including web checkout and Celery beat) and stop the competing
+workers gracefully. The old queue may contain jobs from multiple installations;
+do not purge it or let a worker blindly process it. Investigate and reconcile
+pending jobs by their origin before replaying or discarding them. Configure a
+distinct queue name for each installation, deploy this configuration to its
+web, worker, and beat processes, and restart those processes with matching
+settings. Verify routing and send a controlled test order for each site.
+
+Tasks already acknowledged by a wrong worker are not automatically recovered.
+Compare orders and paid donations against provider records and application
+logs, then investigate and resend only confirmed missing notifications to
+avoid duplicates. SMTP acceptance does not prove inbox delivery.
 
 ### Shipping notifications
 

@@ -385,6 +385,11 @@ EMAIL_BCC = os.environ.get("EMAIL_BCC", DEFAULT_BCC_EMAIL)
 REDIS_URL = os.environ.get("REDIS_URL", "redis://localhost:6379/0")
 CELERY_BROKER_URL = os.environ.get("CELERY_BROKER_URL", REDIS_URL)
 CELERY_RESULT_BACKEND = os.environ.get("CELERY_RESULT_BACKEND", REDIS_URL)
+CELERY_TASK_DEFAULT_QUEUE = os.environ.get(
+    "CELERY_TASK_DEFAULT_QUEUE", "celery"
+).strip()
+if not CELERY_TASK_DEFAULT_QUEUE:
+    raise ImproperlyConfigured("CELERY_TASK_DEFAULT_QUEUE must not be empty.")
 
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
 SESSION_COOKIE_SECURE = not DEBUG

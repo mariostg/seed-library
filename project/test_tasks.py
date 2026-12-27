@@ -1,15 +1,77 @@
+import os
+import subprocess
+import sys
 from datetime import datetime
 from decimal import Decimal
 from unittest.mock import patch
 
 from django.core import mail
-from django.test import TestCase, TransactionTestCase, override_settings
+from django.test import SimpleTestCase, TestCase, TransactionTestCase, override_settings
 from django.utils import timezone
 from django.utils.translation import override
 
 from project import utils
 from project.models import Customer, Donation, Order, PlantProfile, ShoppingCart
-from project.tasks import send_donation_receipt_task, send_donation_thank_you_task
+from project.tasks import (
+    send_donation_receipt_task,
+    send_donation_thank_you_task,
+    send_order_confirmation_task,
+)
+
+
+class CeleryQueueConfigurationTests(SimpleTestCase):
+    def run_queue_configuration(self, queue):
+        env = os.environ.copy()
+        env["SECRET_KEY"] = "test-only-key"
+        if queue is None:
+            env.pop("CELERY_TASK_DEFAULT_QUEUE", None)
+        else:
+            env["CELERY_TASK_DEFAULT_QUEUE"] = queue
+        return subprocess.run(
+            [
+                sys.executable,
+                "-c",
+                "import pytest; from main.celery import app; "
+                "print(app.amqp.router.route({}, "
+                "'project.tasks.send_order_confirmation_task')['queue'].name); "
+                "print(','.join(app.amqp.queues.consume_from))",
+            ],
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_default_and_per_site_queue_routing(self):
+        for configured, expected in (
+            (None, "celery"),
+            ("site_production", "site_production"),
+        ):
+            with self.subTest(queue=configured):
+                result = self.run_queue_configuration(configured)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertEqual(result.stdout.splitlines(), [expected, expected])
+
+    def test_empty_queue_is_rejected(self):
+        result = self.run_queue_configuration("  ")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("CELERY_TASK_DEFAULT_QUEUE must not be empty", result.stderr)
+
+
+class MissingEmailObjectTests(TestCase):
+    def test_missing_order_fails_confirmation_and_thank_you_tasks(self):
+        for task in (send_order_confirmation_task, send_donation_thank_you_task):
+            with self.subTest(task=task.name):
+                with self.assertLogs("project.tasks", level="ERROR") as logs:
+                    with self.assertRaises(Order.DoesNotExist):
+                        task.run(987654)
+                self.assertIn("987654", logs.output[0])
+
+    def test_missing_donation_fails_receipt_task(self):
+        with self.assertLogs("project.tasks", level="ERROR") as logs:
+            with self.assertRaises(Donation.DoesNotExist):
+                send_donation_receipt_task.run(987654)
+        self.assertIn("987654", logs.output[0])
 
 
 @override_settings(EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")

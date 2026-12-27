@@ -1,9 +1,9 @@
+import logging
 from datetime import timedelta
 
 from celery import shared_task
 from django.conf import settings
 from django.contrib.auth import get_user_model
-from django.core.exceptions import ObjectDoesNotExist
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
 from django.db.models import Count, Sum
@@ -20,6 +20,7 @@ from project.utils import (
 )
 
 DEFAULT_ORDERS_PDF_RETENTION_DAYS = 7
+logger = logging.getLogger(__name__)
 
 
 def _iter_storage_files(storage, root_dir):
@@ -115,8 +116,11 @@ def _build_filtered_orders_queryset(filter_params):
 def send_order_confirmation_task(order_id):
     try:
         order = Order.objects.select_related("customer").get(id=order_id)
-    except ObjectDoesNotExist:
-        return False
+    except Order.DoesNotExist:
+        logger.exception(
+            "Cannot send order confirmation: order %s does not exist", order_id
+        )
+        raise
     return send_order_confirmation_email(order)
 
 
@@ -130,8 +134,11 @@ def send_order_shipped_task(order_id):
 def send_donation_thank_you_task(order_id, donation_id=None):
     try:
         order = Order.objects.select_related("customer").get(id=order_id)
-    except ObjectDoesNotExist:
-        return False
+    except Order.DoesNotExist:
+        logger.exception(
+            "Cannot send donation thank-you: order %s does not exist", order_id
+        )
+        raise
     if donation_id is not None:
         donation = Donation.objects.get(id=donation_id, order_id=order_id)
         return send_donation_thank_you_email(order, donation=donation)
@@ -142,8 +149,11 @@ def send_donation_thank_you_task(order_id, donation_id=None):
 def send_donation_receipt_task(donation_id):
     try:
         donation = Donation.objects.get(id=donation_id)
-    except ObjectDoesNotExist:
-        return False
+    except Donation.DoesNotExist:
+        logger.exception(
+            "Cannot send donation receipt: donation %s does not exist", donation_id
+        )
+        raise
     return send_donation_receipt_email(donation)
 
 
