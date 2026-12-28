@@ -521,7 +521,25 @@ class PlantProfileFilter(django_filters.FilterSet):
 
 
 class OrderNumberField(forms.CharField):
+    """
+    Custom form field for handling order numbers and ranges.
+    Accepts comma-separated order numbers or ranges (e.g., 3456-3480).
+    Returns a list of tuples representing the start and end of each range.
+    """
+
     def clean(self, value):
+        """
+        Clean and validate the input value for order numbers.
+
+        Args:
+            value (str): The input value containing order numbers or ranges.
+
+        Returns:
+            list: A list of tuples representing the start and end of each range.
+
+        Raises:
+            ValidationError: If the input is invalid.
+        """
         value = super().clean(value)
         if not value:
             return []
@@ -562,10 +580,23 @@ class OrderNumberField(forms.CharField):
 
 
 class OrderNumberFilter(django_filters.Filter):
+    """
+    Custom filter for order numbers using the OrderNumberField.
+    """
+
     field_class = OrderNumberField
 
 
 def order_filter_params_with_defaults(params):
+    """
+    Apply default filter parameters for orders.
+
+    Args:
+        params (dict): Original filter parameters.
+
+    Returns:
+        dict: Filter parameters with defaults applied.
+    """
     params = params.copy()
     params.setdefault("status", "processing")
     params.setdefault("pdf_status", "not_printed")
@@ -573,7 +604,12 @@ def order_filter_params_with_defaults(params):
 
 
 class OrderFilter(django_filters.FilterSet):
-    """Filters used on order management page"""
+    """
+    Filters used on the order management page.
+
+    Provides filtering capabilities for order ID, status, order year,
+    customer first and last name, order seed application, and order date range.
+    """
 
     order_id = OrderNumberFilter(
         method="filter_order_id",
@@ -607,14 +643,37 @@ class OrderFilter(django_filters.FilterSet):
     )
 
     def validate_order_seed_application(self):
+        """
+        Validate the order seed application filter.
+
+        Raises:
+            ValueError: If the order seed application filter is invalid.
+        """
         if "order_seed_application" in self.form.errors:
             raise ValueError("Invalid order seed application filter")
 
     def validate_order_number(self):
+        """
+        Validate the order number filter.
+
+        Raises:
+            ValueError: If the order number filter is invalid.
+        """
         if "order_id" in self.form.errors:
             raise ValueError("Invalid order number filter")
 
     def filter_order_id(self, queryset, name, value):
+        """
+        Filter the queryset based on the order ID(s) provided.
+
+        Args:
+            queryset (QuerySet): The initial queryset.
+            name (str): The name of the filter field.
+            value (list): A list of tuples representing order ID ranges.
+
+        Returns:
+            QuerySet: The filtered queryset.
+        """
         single_ids = [start for start, end in value if start == end]
         query = Q(id__in=single_ids)
         for start, end in value:
@@ -633,6 +692,17 @@ class OrderFilter(django_filters.FilterSet):
     )
 
     def filter_status(self, queryset, name, value):
+        """
+        Filter the queryset based on the order status.
+
+        Args:
+            queryset (QuerySet): The initial queryset.
+            name (str): The name of the filter field.
+            value (str): The status value to filter by.
+
+        Returns:
+            QuerySet: The filtered queryset.
+        """
         if value:
             return queryset.filter(status=value)
         else:
