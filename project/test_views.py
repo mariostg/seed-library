@@ -49,7 +49,7 @@ class HowToOrderSeedsPageTest(TestCase):
             response, 'href="mailto:catalogue@wildflowerseedlibrary.ca"'
         )
         self.assertContains(
-            response, 'href="https://wildflowerseedlibrary.ca/donations/donate"'
+            response, 'href="https://catalogue.wildflowerseedlibrary.ca/en/donate"'
         )
 
 
