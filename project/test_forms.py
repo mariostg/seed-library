@@ -2,10 +2,10 @@ import pytest
 
 from project import models
 from project.forms import (
-    ColorForm,
+    AdminColourForm,
+    AdminHarvestingIndicatorForm,
+    AdminHarvestingMeanForm,
     HabitForm,
-    HarvestingIndicatorForm,
-    HarvestingMeanForm,
     PlantCollectionForm,
     PlantProfileForm,
     ProjectUserForm,
@@ -120,8 +120,8 @@ class TestForms:
         assert form.is_valid()
 
     def test_color_form_valid(self):
-        data = {"color": "Red"}
-        form = ColorForm(data=data)
+        data = {"bloom_colour_en": "Red", "bloom_colour_fr": "Rouge"}
+        form = AdminColourForm(data=data)
         assert form.is_valid()
 
     def test_habit_form_valid(self):
@@ -130,13 +130,16 @@ class TestForms:
         assert form.is_valid()
 
     def test_harvesting_indicator_form_valid(self):
-        data = {"harvesting_indicator": "Indicator"}
-        form = HarvestingIndicatorForm(data=data)
+        data = {
+            "harvesting_indicator_en": "Indicator",
+            "harvesting_indicator_fr": "Indicateur",
+        }
+        form = AdminHarvestingIndicatorForm(data=data)
         assert form.is_valid()
 
     def test_harvesting_mean_form_valid(self):
-        data = {"harvesting_mean": "Mean"}
-        form = HarvestingMeanForm(data=data)
+        data = {"harvesting_mean_en": "Mean", "harvesting_mean_fr": "Moyen"}
+        form = AdminHarvestingMeanForm(data=data)
         assert form.is_valid()
 
     def test_project_user_form_valid(self):
