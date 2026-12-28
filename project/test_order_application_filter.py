@@ -167,6 +167,31 @@ class OrderApplicationFilterTests(TestCase):
         )
         self.assertEqual([row[1] for row in item_rows[1:]], expected_names)
 
+    @patch("project.tasks.default_storage.save", return_value="orders.pdf")
+    @patch("project.tasks.cleanup_generated_orders_pdfs")
+    def test_filtered_pdf_orders_items_by_english_name(self, cleanup, save):
+        for name in ("Zinnia", "Aster", "Milkweed"):
+            plant = PlantProfile.objects.create(
+                latin_name=f"Test {name}", english_name=name
+            )
+            OrderItem.objects.create(
+                order=self.garden_order, plant_profile=plant, quantity=1
+            )
+
+        with patch("project.utils.Table", wraps=utils.Table) as table:
+            generate_filtered_orders_pdf_task.run(
+                filter_params={"order_id": str(self.garden_order.pk)}
+            )
+
+        item_rows = next(
+            call.args[0]
+            for call in table.call_args_list
+            if call.args[0][0] == ["No", "Plant", "Quantity"]
+        )
+        self.assertEqual(
+            [row[1] for row in item_rows[1:]], ["Aster", "Milkweed", "Zinnia"]
+        )
+
     @staticmethod
     def pdf_pages(pdf):
         return re.findall(rb"\bstream\r?\n(.*?)\r?\nendstream", pdf, re.DOTALL)

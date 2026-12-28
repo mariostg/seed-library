@@ -6,11 +6,11 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
 from django.core.files.storage import default_storage
-from django.db.models import Count, Sum
+from django.db.models import Count, Prefetch, Sum
 from django.utils import timezone
 
 from project.filters import OrderFilter, order_filter_params_with_defaults
-from project.models import Donation, Order
+from project.models import Donation, Order, OrderItem
 from project.utils import (
     render_many_orders_to_pdf,
     send_donation_receipt_email,
@@ -92,7 +92,14 @@ def _build_filtered_orders_queryset(filter_params):
     filter_params = order_filter_params_with_defaults(filter_params)
     orders = (
         Order.objects.select_related("customer")
-        .prefetch_related("items__plant_profile")
+        .prefetch_related(
+            Prefetch(
+                "items",
+                queryset=OrderItem.objects.select_related("plant_profile").order_by(
+                    "plant_profile__english_name"
+                ),
+            )
+        )
         .annotate(
             orderitem_count=Count("items", distinct=True),
             total_seed_quantity=Sum("items__quantity"),
