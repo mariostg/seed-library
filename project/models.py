@@ -2034,7 +2034,10 @@ class Order(models.Model):
         order_date (DateTimeField): Timestamp when the order was created.
         status (CharField): Current status of the order (processing, completed, cancelled, etc.).
         donation_amount (DecimalField): Optional donation amount made with the order.
-        notes (TextField): Optional notes about the order.
+        customer_note (TextField): Optional notes about the order.
+        pdf_generated_at (DateTimeField): Timestamp when the order PDF was generated.
+        pdf_generated_by (ForeignKey): Reference to the user who generated the PDF.
+        pdf_generated_count (PositiveIntegerField): Number of times the PDF has been generated.
 
     Returns:
         str: String representation of the order in the format "Order #ID - Customer - Date".
