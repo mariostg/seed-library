@@ -1436,8 +1436,8 @@ class PlantProfile(Base):
         """
         Overrides the default save method to handle plant data validation and persistence.
 
-        This method ensures required fields are properly set and validates height and blooming period
-        relationships before saving the plant instance to the database.
+        This method ensures required fields are properly set and validates the blooming period
+        before saving the plant instance to the database.
 
         Args:
             *args: Variable length argument list to pass to parent save method
@@ -1448,7 +1448,7 @@ class PlantProfile(Base):
 
         Note:
             - Sets default value of 0 for harvesting_start if not provided
-            - Validates height and blooming period relationships via compare_heights() and compare_blooming()
+            - Validates the blooming period via compare_blooming()
         """
         if not self.harvesting_start:
             self.harvesting_start = 0

@@ -74,21 +74,6 @@ class PlantProfileForm(forms.ModelForm):
 
     def clean(self):
         cleaned_data = super().clean()
-        min_height = cleaned_data.get("min_height")
-        max_height = cleaned_data.get("max_height")
-        latin_name = cleaned_data.get("latin_name")
-        if min_height and max_height and min_height > max_height:
-            raise ValidationError(
-                _(
-                    "%(latin_name): Minimum height (%(min_height)) must be smaller than maximum height (%(max_height))"
-                )
-                % {
-                    "latin_name": latin_name,
-                    "min_height": min_height,
-                    "max_height": max_height,
-                }
-            )
-
         bloom_start = cleaned_data.get("bloom_start")
         bloom_end = cleaned_data.get("bloom_end")
         if bloom_end and bloom_start and bloom_start > bloom_end:

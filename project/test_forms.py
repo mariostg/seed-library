@@ -38,7 +38,6 @@ class TestForms:
             "url": "http://example.com",
             "bloom_start": 1,
             "bloom_end": 12,
-            "min_height": 10,
             "max_height": 100,
             "stratification_detail": "Detail",
             "stratification_duration": 30,
@@ -81,14 +80,6 @@ class TestForms:
         form = PlantProfileForm(data=plant_profile_data)
 
         assert form.is_valid()
-
-    def test_plant_profile_form_invalid_height(self, plant_profile_data):
-        plant_profile_data["min_height"] = 200
-        form = PlantProfileForm(data=plant_profile_data)
-        assert not form.is_valid()
-        assert "Minimum height (200) must be smaller than maximum height (100)" in str(
-            form.errors
-        )
 
     def test_plant_profile_form_invalid_bloom(self, plant_profile_data):
         plant_profile_data["bloom_start"] = 12
